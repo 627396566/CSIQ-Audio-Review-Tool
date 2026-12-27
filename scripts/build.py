@@ -11,11 +11,9 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from validate_repo import ROOT, SOURCE, WEB, DOCS, validate, require
+from validate_repo import ROOT, SOURCE, WEB, DOCS, SETUP, ARCHIVE, validate, require
 
-SETUP = "Install-CSIQ-Audio-Review-Tool.exe"
 APP = "CSIQ Audio Review Tool.exe"
-ARCHIVE = "CSIQ-Audio-Review-Tool-Web.zip"
 SOURCES = "CSIQ-Audio-Review-Tool-Source.zip"
 
 

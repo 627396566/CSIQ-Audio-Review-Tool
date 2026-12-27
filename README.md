@@ -6,6 +6,17 @@
 
 CSIQ Audio Review Tool helps you analyze and visualize sound in Counter-Strike demos. Follow a round from one player’s perspective, even with the volume off. Compare the left and right channels of a recording, find similar sounds and, with a matching sound report, see where footsteps, gunfire or grenade interactions may have occurred.
 
+## Download and install
+
+Both downloads open the same player in your browser. Choose one.
+
+| Download | How to start |
+| --- | --- |
+| **[Windows x64 installer (.exe)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe)** | Run the downloaded file and select **Install**. Open **CSIQ Audio Review Tool** from the Start menu. The installer sets it up for your Windows account. |
+| **[Portable web player (.zip)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip)** | Choose **Extract All**, then open `index.html` in a desktop browser. Keep the extracted files together. No installation or server is required. |
+
+English is the default. Select **中文** at the top right to switch languages. The Windows installer is unsigned. You can check both downloads against the SHA-256 hashes in the [release notes](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest).
+
 ## Why I built it
 
 I started CSIQ to study Counter-Strike demos. I wanted to understand what a player could have known in the moment. When I saw footsteps and gunfire appear on screen, I wondered if these cues could help someone who is Deaf or hard of hearing enjoy the game, too.
@@ -16,10 +27,9 @@ AI is making it easier for people to turn ideas into reality. I’m grateful for
 
 ## Review your first round
 
-1. **Open the player.** On GitHub, select **Code → Download ZIP**. Extract the entire folder and open `web/index.html` in your browser. English is the default. Choose **中文** at any time. To build the Windows x64 installer, follow the [build guide](docs/BUILD.md).
-2. **Choose one recording.** Open or drag in a stereo WAV recorded from one player’s demo perspective. Use uncompressed 16-bit PCM at 44.1 or 48 kHz, up to 128 MiB. Start with the original file. The player cannot read a raw `.dem` file.
-3. **Review a moment.** Playback starts muted. Use **Next cue** or **Previous cue** to pause on a sound, or choose a timestamp on the timeline. Pause and choose **Compare this moment** to find other parts of the recording with a similar acoustic pattern.
-4. **Add context if available.** Select a matching CSIQ Audio 2.0 JSON report, the listener’s 64 Hz CSV and an optional north-up Dust II PNG. You can select the files together with the WAV. The grid also works without a map image.
+1. **Choose one recording.** Open or drag in a stereo WAV recorded from one player’s demo perspective. Use uncompressed 16-bit PCM at 44.1 or 48 kHz, up to 128 MiB. Start with the original file. The player cannot read a raw `.dem` file.
+2. **Review a moment.** Playback starts muted. Use **Next cue** or **Previous cue** to pause on a sound, or choose a timestamp on the timeline. Pause and choose **Compare this moment** to find other parts of the recording with a similar acoustic pattern.
+3. **Add context if available.** Select a matching CSIQ Audio 2.0 JSON report, the listener’s 64 Hz CSV and an optional north-up Dust II PNG. You can select the files together with the WAV. The grid also works without a map image.
 
 ## What the player shows
 
@@ -35,7 +45,9 @@ A marker describes a past sound. A direction without a distance appears as a sec
 
 ## Local use
 
-The installed and portable players run in a desktop browser without a server, sign-in or network connection. Files stay on your device. **Close round** clears the working view. The player writes a report only when you choose to save one. To remove the installed player, run the same installer again and choose **Remove**.
+The installed and portable players run in a desktop browser without a server, sign-in or network connection. Files stay on your device. **Close round** clears the working view. The player writes a report only when you choose to save one.
+
+Keep the installer you used. To uninstall or replace an earlier build, run that build’s installer and select **Remove**. If you downloaded the source code instead of the portable ZIP, open `web/index.html` after extracting it.
 
 ## License
 

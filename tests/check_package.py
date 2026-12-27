@@ -8,8 +8,8 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build import ARCHIVE, SOURCES, SETUP, APP, sha
-from validate_repo import ROOT, SOURCE, DOCS, WEB, require, validate
+from build import SOURCES, APP, sha
+from validate_repo import ROOT, SOURCE, DOCS, WEB, ARCHIVE, SETUP, RELEASE, require, validate
 
 
 def check(folder):
@@ -19,6 +19,11 @@ def check(folder):
     for row, name in zip(checks, [SETUP, ARCHIVE, SOURCES]):
         require(row==sha((folder/name).read_bytes())+"  "+name, "Wrong SHA-256 for "+name)
     source = {n:(ROOT/n).read_bytes() for n in SOURCE}
+    for name in ("README.md", "README.zh-CN.md"):
+        for asset in (SETUP, ARCHIVE):
+            link = f"]({RELEASE}/download/{asset})".encode()
+            require(link in source[name] and (folder/asset).is_file(), "Missing download for "+name)
+    print("PASS | English and Chinese download links match the built release assets")
     player = {n:source["web/"+n] for n in WEB}
     player["zh.html"] = player["index.html"]
     license_text = (ROOT/"LICENSE").read_bytes()

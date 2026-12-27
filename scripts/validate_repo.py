@@ -7,6 +7,10 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+SETUP = "Install-CSIQ-Audio-Review-Tool.exe"
+ARCHIVE = "CSIQ-Audio-Review-Tool-Web.zip"
+RELEASE = "https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest"
+RELEASE_LINKS = {RELEASE, f"{RELEASE}/download/{SETUP}", f"{RELEASE}/download/{ARCHIVE}"}
 WEB = ("index.html", "brand.svg", "styles.css", "home.js", "audio.js", "similar.js", "map.js", "player.js")
 DOCS = ("LICENSE", "README.md", "README.zh-CN.md", "docs/FORMAT.md", "docs/BUILD.md")
 SOURCE = (*DOCS, ".gitignore", ".gitattributes",
@@ -90,7 +94,9 @@ def validate():
         text = (root / name).read_text(encoding="utf-8")
         require("](LICENSE)" in text and "MIT" in text, "Missing license link in " + name)
         require(all(p in text and p in story for p in phrases), "Check author story in " + name)
-        for target in re.findall(r"\]\(([^)]+)\)",text):
+        targets = set(re.findall(r"\]\(([^)]+)\)", text))
+        require(RELEASE_LINKS <= targets, "Missing or incorrect release link in " + name)
+        for target in targets - RELEASE_LINKS:
             require(target.split("?")[0] in SOURCE, "Broken link " + target)
     print(f"OK | {len(SOURCE)} source files | {len(WEB)} web files | {len(set(page.keys))} localized text keys")
 
