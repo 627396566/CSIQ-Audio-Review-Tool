@@ -2,7 +2,7 @@
 
 **让游戏里的声音，也能被看见。**
 
-[English](README.md) · [播放器源码](web/index.html) · [文件格式](docs/FORMAT.md) · [构建与测试](docs/BUILD.md)
+[English](README.md) · [播放器源码](web/index.html) · [文件格式](docs/FORMAT.md) · [构建与测试](docs/BUILD.md) · [MIT 许可证](LICENSE)
 
 CSIQ Audio 复盘工具能把 Counter-Strike Demo 录音中的声音呈现在时间轴和地图上。即使关掉声音，也可以从一名选手的视角回看一局比赛。你可以对比左右声道、寻找相似的声音，配合已有的声音报告，还能在地图上查看脚步、枪声和道具交互可能发生的位置。
 
@@ -16,7 +16,7 @@ CSIQ Audio 复盘工具能把 Counter-Strike Demo 录音中的声音呈现在时
 
 ## 第一次复盘
 
-1. **打开播放器。** 在 Windows x64 上运行 `Install-CSIQ-Audio-Review-Tool.exe`，从开始菜单打开 **CSIQ Audio Review Tool**。也可以解压网页版并打开 `index.html`，或从源码目录打开 `web/index.html`。主页默认英文，随时可点右上角的 **中文**。
+1. **打开播放器。** 在 GitHub 仓库首页选择 **Code → Download ZIP**，完整解压后用浏览器打开 `web/index.html`。主页默认英文，随时可点右上角的 **中文**。如需自行生成 Windows x64 安装程序，请参阅[构建指南](docs/BUILD.md)。
 2. **选择录音。** 打开或拖入从一名选手的 Demo 视角录制的双声道 WAV。请使用未经改动的 16 位 PCM 录音，采样率为 44.1 或 48 kHz，最大 128 MiB。播放器暂不能直接读取原始 `.dem` 文件。
 3. **定位一个声音。** 播放器默认静音。点 **上一条提示** 或 **下一条提示** 可逐条暂停查看，也可以拖动时间轴或点击列表中的时间。暂停后点 **比较这一刻**，可以在本回合中找到其他声音特征相近的片段。
 4. **添加配套文件。** 如果已有 CSIQ Audio 2.0 JSON 声音报告、听者本人的 64 Hz 轨迹 CSV 和沙二正北向 PNG 底图，可与 WAV 一起选中，也可以稍后添加。没有底图时可使用坐标网格。
@@ -37,6 +37,8 @@ CSIQ Audio 复盘工具能把 Counter-Strike Demo 录音中的声音呈现在时
 
 安装版和免安装版均可用桌面浏览器打开，无需服务器、登录或联网。文件只在本机处理。**关闭回合** 会清空当前工作界面。只有主动保存时才会导出声道报告。若要卸载，请重新运行同一安装程序并选择 **卸载**。
 
-这份预览只包含项目自有代码，未附带比赛录音、游戏素材、玩家数据或模型权重。请使用有权复盘的资料。CSIQ Audio 为独立项目。Counter-Strike 是 Valve Corporation 的商标，项目未获得官方背书。
+## 开源许可
 
-当前源码供发布前审阅，项目许可证尚未选定。
+CSIQ Audio 复盘工具采用 [MIT 许可证](LICENSE) 开源。分发软件副本时，请保留版权声明和许可声明。
+
+本仓库未附带比赛录音、游戏素材、玩家数据或模型权重。请使用有权复盘的资料。CSIQ Audio 为独立项目。Counter-Strike 是 Valve Corporation 的商标，项目未获得官方背书。

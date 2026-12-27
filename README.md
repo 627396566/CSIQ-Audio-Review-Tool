@@ -2,7 +2,7 @@
 
 **See the game through sound.**
 
-[简体中文](README.zh-CN.md) · [Player source](web/index.html) · [File formats](docs/FORMAT.md) · [Build and test](docs/BUILD.md)
+[简体中文](README.zh-CN.md) · [Player source](web/index.html) · [File formats](docs/FORMAT.md) · [Build and test](docs/BUILD.md) · [MIT License](LICENSE)
 
 CSIQ Audio Review Tool helps you analyze and visualize sound in Counter-Strike demos. Follow a round from one player’s perspective, even with the volume off. Compare the left and right channels of a recording, find similar sounds and, with a matching sound report, see where footsteps, gunfire or grenade interactions may have occurred.
 
@@ -16,7 +16,7 @@ AI is making it easier for people to turn ideas into reality. I’m grateful for
 
 ## Review your first round
 
-1. **Open the player.** On Windows x64, run `Install-CSIQ-Audio-Review-Tool.exe` and open **CSIQ Audio Review Tool** from Start. You can also extract the web ZIP and open `index.html`, or open `web/index.html` from the source. English is the default. Choose **中文** at any time.
+1. **Open the player.** On GitHub, select **Code → Download ZIP**. Extract the entire folder and open `web/index.html` in your browser. English is the default. Choose **中文** at any time. To build the Windows x64 installer, follow the [build guide](docs/BUILD.md).
 2. **Choose one recording.** Open or drag in a stereo WAV recorded from one player’s demo perspective. Use uncompressed 16-bit PCM at 44.1 or 48 kHz, up to 128 MiB. Start with the original file. The player cannot read a raw `.dem` file.
 3. **Review a moment.** Playback starts muted. Use **Next cue** or **Previous cue** to pause on a sound, or choose a timestamp on the timeline. Pause and choose **Compare this moment** to find other parts of the recording with a similar acoustic pattern.
 4. **Add context if available.** Select a matching CSIQ Audio 2.0 JSON report, the listener’s 64 Hz CSV and an optional north-up Dust II PNG. You can select the files together with the WAV. The grid also works without a map image.
@@ -37,6 +37,8 @@ A marker describes a past sound. A direction without a distance appears as a sec
 
 The installed and portable players run in a desktop browser without a server, sign-in or network connection. Files stay on your device. **Close round** clears the working view. The player writes a report only when you choose to save one. To remove the installed player, run the same installer again and choose **Remove**.
 
-This review build contains first-party code. It includes no recordings, game assets, player data or model weights. Please use material you have permission to review. CSIQ Audio is an independent project. Counter-Strike is a trademark of Valve Corporation. No affiliation or endorsement is implied.
+## License
 
-The source is prepared for review. A project license has not yet been selected.
+CSIQ Audio Review Tool is released under the [MIT License](LICENSE). Please keep the copyright and license notices with copies of the software.
+
+This repository contains no recordings, game assets, player data or model weights. Please use material you have permission to review. CSIQ Audio is an independent project. Counter-Strike is a trademark of Valve Corporation. No affiliation or endorsement is implied.

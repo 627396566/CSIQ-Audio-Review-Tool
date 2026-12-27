@@ -21,13 +21,15 @@ def check(folder):
     source = {n:(ROOT/n).read_bytes() for n in SOURCE}
     player = {n:source["web/"+n] for n in WEB}
     player["zh.html"] = player["index.html"]
-    for name, expected in ((SOURCES,source),(ARCHIVE,player)):
+    license_text = (ROOT/"LICENSE").read_bytes()
+    for name, expected in ((SOURCES,source),(ARCHIVE,{**player,"LICENSE":license_text})):
         with ZipFile(folder/name) as z:
+            require(z.read("LICENSE")==license_text, "Wrong license in "+name)
             require(z.namelist()==sorted(expected), "Wrong archive inventory")
             for n,b in expected.items():
                 require(z.read(n)==b,"Unverified file "+n)
-    require({f.name:f.read_bytes() for f in (folder/"Web").iterdir()}==player,"Web copy differs")
-    print("PASS | package hashes, source and browser files")
+    require({f.name:f.read_bytes() for f in (folder/"Web").iterdir()}=={**player,"LICENSE":license_text},"Web copy differs")
+    print("PASS | package hashes, source, browser files and MIT notices")
     with TemporaryDirectory(prefix="csiq-test-") as tmp:
         root=Path(tmp)
         install=root/"qa-Review 复盘工具"
@@ -46,6 +48,7 @@ def check(folder):
         require(set(installed)==set(expected)|{APP,".csiq-owner"}, "Unexpected installed content")
         require(all(installed[n]==data for n,data in expected.items()),"Installed files differ")
         require(installed[APP][:2]==b"MZ", "Launcher missing")
+        require(installed.get("LICENSE")==license_text, "MIT notice missing from installed application")
         listing="".join(sha(installed[n])+" "+n+"\n" for n in sorted(installed) if n!=".csiq-owner").encode()
         require(installed[".csiq-owner"]==sha(listing).encode(), "Invalid installation receipt")
         run("install",5)

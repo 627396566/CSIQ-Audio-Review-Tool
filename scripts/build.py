@@ -83,13 +83,14 @@ def build(dest):
     src = {n: (ROOT/n).read_bytes() for n in SOURCE}
     player = {n:src["web/"+n] for n in WEB}
     player["zh.html"] = player["index.html"]
+    portable = {**player, "LICENSE":src["LICENSE"]}
     with TemporaryDirectory(prefix="csiq-review-tool-",dir=dest.parent) as name:
         tmp = Path(name)
         target = tmp / "review"
         target.mkdir()
-        archive(target/ARCHIVE, player)
+        archive(target/ARCHIVE, portable)
         archive(target/SOURCES, src)
-        for n, data in player.items():
+        for n, data in portable.items():
             (target/"Web").mkdir(exist_ok=True)
             (target/"Web"/n).write_bytes(data)
         windows(tmp,target,{**{"web/"+n:b for n,b in player.items()},**{n:src[n] for n in DOCS}})

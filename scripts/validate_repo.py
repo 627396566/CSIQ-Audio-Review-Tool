@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ("index.html", "brand.svg", "styles.css", "home.js", "audio.js", "similar.js", "map.js", "player.js")
-DOCS = ("README.md", "README.zh-CN.md", "docs/FORMAT.md", "docs/BUILD.md")
+DOCS = ("LICENSE", "README.md", "README.zh-CN.md", "docs/FORMAT.md", "docs/BUILD.md")
 SOURCE = (*DOCS, ".gitignore", ".gitattributes",
           "installer/Launcher.cs", "installer/Setup.cs", "installer/Icon.cs", "installer/asInvoker.manifest",
           "scripts/validate_repo.py", "scripts/build.py", "tests/audio.test.cjs", "tests/check_package.py",
@@ -69,6 +69,10 @@ def validate():
     if (root / ".git").exists():
         paths = set(subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")) - {""}
         require(paths.issubset(SOURCE), "Review unexpected tracked files " + str(paths - set(SOURCE)))
+    notice = (root / "LICENSE").read_text(encoding="utf-8")
+    require(notice.startswith("MIT License\n") and "Copyright (c)" in notice
+            and "Permission is hereby granted" in notice and "THE SOFTWARE IS PROVIDED" in notice
+            and "[year]" not in notice and "[fullname]" not in notice, "Check the MIT license notice")
     html = (root / "web/index.html").read_text(encoding="utf-8")
     home = (root / "web/home.js").read_text(encoding="utf-8")
     page = Page()
@@ -84,6 +88,7 @@ def validate():
         ("README.zh-CN.md", home, ["CSIQ Audio 复盘工具", "让游戏里的声音，", "也能被看见。", "有听力障碍", "大语言模型", "幸福"])
     ]:
         text = (root / name).read_text(encoding="utf-8")
+        require("](LICENSE)" in text and "MIT" in text, "Missing license link in " + name)
         require(all(p in text and p in story for p in phrases), "Check author story in " + name)
         for target in re.findall(r"\]\(([^)]+)\)",text):
             require(target.split("?")[0] in SOURCE, "Broken link " + target)
