@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; style-src 'self' file:; script-src 'self' file:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>CSIQ Audio Review Tool · Counter-Strike</title>
+  <meta name="description" content="Review the sounds of a Counter-Strike demo. Compare stereo waveforms and replay time-stamped sound estimates with or without audio.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="brand.svg" type="image/svg+xml">
+  <script defer src="home.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="similar.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="player.js"></script>
+</head>
+<body>
+<a class="skip" href="#open" data-copy="skip">Skip to player</a>
+<header>
+  <div class="page bar">
+    <a href="#top" id="brand"><img src="brand.svg" width="36" height="36" alt="">CSIQ <span>Audio</span><small data-copy="product">Review Tool</small></a>
+    <nav aria-label="Main">
+      <a href="#story" data-copy="story">Why I built it</a>
+      <a href="#guide" data-copy="guide">User guide</a>
+      <button class="leave" id="leave" hidden data-copy="close">Close round</button>
+    </nav>
+    <div class="languages" role="group" aria-label="Language / 语言">
+      <button id="en" lang="en" aria-pressed="true">EN</button>
+      <button id="zh" lang="zh-CN" aria-pressed="false">中文</button>
+    </div>
+  </div>
+</header>
+<main class="page" id="top">
+  <input type="file" id="files" accept=".wav,.csv,.json,.png" multiple hidden>
+  <div id="notice" role="status" hidden></div>
+  <section class="hero" id="start" aria-labelledby="headline">
+    <div class="copy">
+      <div class="eyebrow"><i></i><span data-copy="kicker">Counter-Strike demo review</span></div>
+      <h1 id="headline"><span data-copy="title1">See the game</span><br><em data-copy="title2">through sound.</em></h1>
+      <p data-copy="intro">Review a round from one player’s perspective. Open a stereo recording and add a matching report to see footsteps, gunfire and grenade interactions on the timeline.</p>
+      <div class="actions">
+        <button class="solid" id="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 11h18"/></svg><span data-copy="open">Open stereo WAV</span></button>
+        <a class="weak" id="second" href="#guide"><span data-copy="helpLink">How it works</span><span aria-hidden="true">↗</span></a>
+      </div>
+      <p class="minor"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><span data-copy="privacy">Your files stay on this device. No internet connection needed.</span></p>
+    </div>
+    <div class="art" aria-hidden="true">
+      <div class="coords"><span>CSIQ &nbsp;/&nbsp; AUDIO</span><b>L &nbsp;·&nbsp; R</b></div>
+      <svg id="signature" viewBox="0 0 560 395" preserveAspectRatio="xMidYMid slice" focusable="false">
+        <defs>
+          <linearGradient id="wave" x1="0" y1=".28" x2="1" y2=".46">
+            <stop offset="0%" stop-color="#40a391"/><stop offset="39%" stop-color="#68f2ce"/><stop offset="67%" stop-color="#dbf49c"/><stop offset="100%" stop-color="#ffd29a"/>
+          </linearGradient>
+          <radialGradient id="glow"><stop stop-color="#59e6c8" stop-opacity=".19"/><stop offset="1" stop-color="#73ddcd" stop-opacity="0"/></radialGradient>
+          <pattern id="grid" width="17.5" height="17.5" patternUnits="userSpaceOnUse"><circle r=".8" cx=".9" cy=".9" fill="#bbf4dd" opacity=".23"/></pattern>
+        </defs>
+        <rect width="560" height="395" fill="url(#grid)"/>
+        <circle cx="264" cy="213" r="246" fill="url(#glow)"/>
+        <g stroke="#83dfcf" stroke-width=".65" stroke-opacity=".28" fill="none" id="rings">
+          <path d="M280 0V395M0 197.5H560" stroke-dasharray="2 6"/>
+        </g>
+        <g id="waves" fill="none" stroke="url(#wave)"></g>
+      </svg>
+      <div class="coords lower"><span data-copy="art">Sound study</span><div></div><span>01</span></div>
+    </div>
+  </section>
+  <section id="player" hidden aria-labelledby="name">
+    <div class="row heading">
+      <div class="round-name">
+        <div class="eyebrow"><i></i><span data-copy="review">Round review</span></div>
+        <h2 id="name"></h2>
+      </div>
+      <div class="actions file-actions">
+        <button id="another" class="quiet" data-copy="change">Change WAV</button>
+        <button id="load" class="solid" data-copy="report">Add report or map</button>
+        <button class="leave" id="closeRound" data-copy="close">Close round</button>
+      </div>
+    </div>
+    <div class="filelist" id="filelist" aria-label="Loaded files"></div>
+    <p class="small" data-copy="fileHelp">Add a matching JSON report, a 64 Hz listener CSV or your own Dust II overview PNG. You can select all four files together.</p>
+    <div class="deck">
+      <audio id="audio" preload="metadata" muted></audio>
+      <div class="row"><span id="engine"></span><span class="clock" id="clock">00:00.00</span></div>
+      <div class="wave-track">
+        <canvas id="timeline" height="196" aria-hidden="true"></canvas>
+        <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      </div>
+      <div class="row transport">
+        <div class="actions">
+          <button id="back" aria-label="Back 5 seconds">−5 s</button>
+          <button id="play" data-copy="play">Play</button>
+          <button id="forward" aria-label="Forward 5 seconds">+5 s</button>
+          <div class="cue-steps">
+            <button id="previousCue" data-copy="prevCue">Previous cue</button>
+            <button id="nextCue" data-copy="nextCue">Next cue</button>
+          </div>
+          <select id="speed" aria-label="Speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        </div>
+        <span id="stepMessage" role="status"></span>
+        <label class="check"><input type="checkbox" id="quiet" checked> <span data-copy="mute">Muted</span></label>
+      </div>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filter cues"></div>
+    <div class="columns">
+      <section class="now">
+        <div class="eyebrow" data-copy="current">At this moment</div>
+        <div id="cues"></div>
+        <div class="rule"></div>
+        <p class="small" id="legend"></p>
+        <button class="quiet compact" id="export" data-copy="save">Save stereo report</button>
+      </section>
+      <section class="spatial" id="spatial" hidden>
+        <div class="row">
+          <h3 id="mapTitle"></h3>
+          <div class="actions">
+            <button id="loadMap" class="link" data-copy="image">Add map PNG</button>
+            <button id="zoom" class="quiet compact" aria-pressed="false">2×</button>
+          </div>
+        </div>
+        <canvas id="radar" width="1024" height="1024" role="img" aria-label="Dust II sound estimates"></canvas>
+        <div class="map-meta" id="mapMeta"></div>
+        <p class="small" data-copy="mapHelp">Each mark is an estimate at the time of the sound. A sector shows direction only. A line connects the estimate to the listening position.</p>
+      </section>
+      <section class="history">
+        <div class="row"><h3 data-copy="log">Cue history</h3><span id="total"></span></div>
+        <label class="check" id="indexToggle"><input type="checkbox" id="allTimes"> <span data-copy="index">Browse the entire round</span></label>
+        <div id="log" tabindex="0" role="region" aria-label="Cue history"></div>
+        <div class="row pages" id="pages" hidden>
+          <button id="older" class="quiet compact" data-copy="older">Previous</button>
+          <span id="pageCount" class="small"></span>
+          <button id="newer" class="quiet compact" data-copy="newer">Next</button>
+        </div>
+      </section>
+    </div>
+    <section class="search" id="search">
+      <div class="row">
+        <div><h3 data-copy="similarTitle">Find similar sounds</h3>
+          <p class="small" data-copy="similarHint">Pause on a sound to compare a short excerpt with the rest of this recording.</p>
+        </div>
+        <button id="find" class="quiet" data-copy="find">Compare this moment</button>
+      </div>
+      <div id="matches" hidden>
+        <p class="small" id="matchText"></p>
+        <div class="actions" id="matchList"></div>
+      </div>
+    </section>
+  </section>
+  <section id="story" class="split">
+    <div><div class="eyebrow"><i></i><span data-copy="story">Why I built it</span></div>
+      <h2 data-copy="storyTitle">A small way to help.</h2></div>
+    <div class="prose">
+      <p data-copy="story1">I started CSIQ to study Counter-Strike demos. I wanted to understand what a player could have known in the moment. When I saw footsteps and gunfire appear on screen, I wondered if these cues could help someone who is Deaf or hard of hearing enjoy the game, too.</p>
+      <p data-copy="story2">My goal in life is to use technology to bring more happiness to more people. If this project makes even a small difference to someone who uses it, I’ll be glad I built it.</p>
+      <p data-copy="story3">AI is making it easier for people to turn ideas into reality. I’m grateful for the advances in large language models that gave me the chance to build a project I once could only dream about.</p>
+    </div>
+  </section>
+  <section id="guide" class="split">
+    <div><div class="eyebrow"><i></i><span data-copy="guide">User guide</span></div><h2 data-copy="how">Review a round.</h2></div>
+    <div>
+      <details open><summary data-copy="q1">Can I open a .dem file directly?</summary><p data-copy="a1">Start with one player’s stereo WAV recorded from a demo. Choose 16-bit PCM at 44.1 or 48 kHz, up to 128 MiB. The player reads the recording and optional companion files. It cannot open a raw .dem file.</p></details>
+      <details><summary data-copy="q2">How do I see footsteps, shots and grenades?</summary><p data-copy="a2">WAV alone shows sound onsets and the difference between channels. Add a matching CSIQ Audio 2.0 JSON report to review its sound classifications, estimated directions and locations. The player checks the audio fingerprint. This edition does not include model weights.</p></details>
+      <details><summary data-copy="q3">How does the Dust II map work?</summary><p data-copy="a3">The grid plots estimates from the report. You can add a compatible 1024 × 1024 Dust II overview PNG and the listener’s synchronized 64 Hz motion CSV. The map image is optional. A cue cannot tell you a player’s team or where they moved afterward.</p></details>
+      <details><summary data-copy="q4">How can I review a round without sound?</summary><p data-copy="a4">Playback starts muted. Follow the two waveforms, step through cues with Previous cue and Next cue, or select a timestamp in the list. Open the full index to revisit another moment. All analysis runs locally on files you choose. Please use recordings you have permission to review.</p></details>
+    </div>
+  </section>
+</main>
+<footer><div class="page bar"><strong data-copy="brandTitle">CSIQ Audio Review Tool</strong><span data-copy="legal">Independent accessibility project. Counter-Strike is a trademark of Valve Corporation.</span><a href="#top" data-copy="up">Back to top ↑</a></div></footer>
+</body>
+</html>
