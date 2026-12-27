@@ -137,3 +137,90 @@ test('long comparisons stop on cancellation',async()=>{
   const c=A.decode(wave(44100,44100*14));
   assert.equal(await S.prepare(c,async()=>false),null);
 });
+
+const M=require('../web/recognize.js');
+const sound=extra=>({
+  observed:.50, available:.66, until:1.15, kind:'step', group:'foot',
+  title_en:'Footstep', title:'脚步', channel:'Soundprint 1 · stereo',
+  identity:'unknown', affiliation:'unknown', sharing:'none',
+  score:.912,relative_deg:-135,spread:35,range_min:250,range_max:850,distance_u:null,
+  ...extra
+});
+
+test('offline sound reports cannot claim a player, absolute point, new title or premature display',()=>{
+  const rec=extra=>A.recognitionReport(mockClip,[sound(extra)],digest);
+  const cues=A.report(rec(),mockClip,digest);
+  assert.deepEqual(cues,[sound()]);
+  assert.deepEqual(A.current(cues,.659),[]);
+  assert.deepEqual(A.current(cues,.66),[0]);
+  for(const bad of [
+    {source:'another audio track'},{point:[0,1]},{origin:[1,2]},{place:'A'},{height_en:'Up'},
+    {affiliation:'T'},{identity:'named'},{relative_deg:null},{range_max:499},{spread:0},
+    {kind:'arbitrary'},{group:'gun'},{title_en:'Fake step'},{score:'sure'},
+    {available:.65},{epoch:1},{distance_u:80},{is_foe:true}
+  ]) assert.throws(()=>rec(bad));
+  assert.throws(()=>A.report(rec(),mockClip,'f'.repeat(64)),/pair/);
+  const unknown=sound({relative_deg:null,spread:null,range_min:null,range_max:null});
+  assert.equal(rec(unknown).events[0].relative_deg,null);
+});
+
+test('the short-time transform preserves left-right reflection and identical channels',()=>{
+  for (const rate of [44100,48000]) {
+    const fft=M.extractor(rate);
+    function signal(left,right){
+      const c=A.decode(wave(rate));
+      impulse(c,5,left,right);
+      const x=new Float32Array(64),g=new Float32Array(288);
+      fft(c.samples,10,x,g);
+      assert.ok(x.every(Number.isFinite)&&g.every(Number.isFinite));
+      return g;
+    }
+    const l=signal(30000,8400),r=signal(8400,30000),mono=signal(15000,15000);
+    assert.ok(l[0]>0&&l[1]<0);
+    for(let i=0;i<l.length;i++){
+      assert.ok(Math.abs(l[i]-(i%2?-1:1)*r[i])<1e-5);
+      if(i%2)assert.ok(Math.abs(mono[i])<1e-5);
+    }
+  }
+});
+
+test('unexpected model bytes never enter inference',async()=>{
+  await assert.rejects(M.weights(new ArrayBuffer(M.BYTES)),/weights/);
+  await assert.rejects(M.weights(new ArrayBuffer(12)),/weights/);
+});
+
+const weightsPath=process.env.CSIQ_MODEL;
+test('released weights run without network, honor cancellation and do not see future samples',
+  {skip:weightsPath?false:'Set CSIQ_MODEL to the release .csiq file for weight tests'},async()=>{
+  const bytes=require('node:fs').readFileSync(weightsPath);
+  const network=await M.weights(bytes.toString('base64'));
+  assert.deepEqual(network.event.map(x=>x.width),[80,80,80,80,80,30]);
+  assert.deepEqual(network.angle.map(x=>x.width),[144,96,72,24]);
+  assert.deepEqual(network.range.map(x=>x.width),[128,96,64,5]);
+  const altered=Buffer.from(bytes); altered[altered.length-2]^=1;
+  await assert.rejects(M.weights(altered),/weights/);
+  for (const rate of [44100,48000]){
+    const c=A.decode(wave(rate,rate*4));
+    assert.equal(await M.recognize(c,network,()=>false),null);
+    assert.deepEqual(await M.recognize(c,network),[]);
+    // Numerical dual-tone pulse across an inference chunk boundary, not a game sound sample.
+    for(let i=Math.round(rate*1.59);i<Math.round(rate*1.67);i++){
+      const t=2*Math.PI*i/rate;
+      c.samples[2*i]=c.samples[2*i+1]=11000*(Math.sin(t*4238.7)+Math.sin(t*7693.4));
+    }
+    const scores=await M.recognize(c,network);
+    assert.ok(scores.some(e=>e.kind==='c4_tick'));
+    assert.ok(scores.every(e=>e.relative_deg===null));
+    const d=await A.hash(c.samples);
+    const result=A.recognitionReport(c,scores,d);
+    assert.deepEqual(A.report(result,c,d),scores);
+    const limit=2;
+    let seed=49;
+    for(let i=2*rate*limit;i<c.samples.length;i++){
+      seed=(1664525*seed+1013904223)>>>0;
+      c.samples[i]=seed>>>16;
+    }
+    const prefix=list=>list.filter(e=>e.available<=limit);
+    assert.deepEqual(prefix(scores),prefix(await M.recognize(c,network)));
+  }
+});

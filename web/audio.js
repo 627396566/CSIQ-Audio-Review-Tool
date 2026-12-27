@@ -92,10 +92,16 @@ const ReviewAudio = (() => {
       seconds:clip.seconds, analyzed:Math.floor(clip.frames/(clip.rate/50))/50, pose:null, events};
   }
 
+  function recognitionReport(clip,events,digest) {
+    const out={...stereoReport(clip,events,digest),receiver:'soundprint-1'};
+    report(out,clip,digest);
+    return out;
+  }
+
   const groups = ['gun','foot','tool','c4','other'];
   const fields = new Set(('epoch observed available until kind title key origin az point spread radius score ' +
     'replaces channel affiliation identity sharing tone_site group title_en relative_deg distance_u place place_en ' +
-    'height height_en caution caution_en balance_db level_dbfs').split(' '));
+    'height height_en caution caution_en balance_db level_dbfs range_min range_max').split(' '));
   const header = new Set('schema receiver sample_rate pcm_sha256 seconds analyzed pose events'.split(' '));
   const xy = a => Array.isArray(a) && a.length === 2 && a.every(n => finite(n) && Math.abs(n) <= 16384);
   const range = (n, min, max) => n == null || (finite(n) && n >= min && n <= max);
@@ -103,14 +109,15 @@ const ReviewAudio = (() => {
   // Reject cross-file data, private identifiers and unscoped fields before handing records to the renderer.
   function report(raw, clip, digest) {
     check(raw && raw.schema === SCHEMA && Object.keys(raw).every(k => header.has(k)) &&
-      ['stereo-onsets','audio-2.0'].includes(raw.receiver), 'report');
+      ['stereo-onsets','audio-2.0','soundprint-1'].includes(raw.receiver), 'report');
     check(digest && raw.pcm_sha256 === digest, 'pair');
     check(raw.sample_rate === clip.rate &&
       finite(raw.seconds) && Math.abs(raw.seconds - clip.seconds) < 0.00001 &&
       finite(raw.analyzed) && Math.abs(raw.analyzed - Math.floor(clip.frames/(clip.rate/50))/50) < 0.00001 &&
       Array.isArray(raw.events) && raw.events.length <= 25000, 'report');
-    const model = raw.receiver === 'audio-2.0';
+    const model = raw.receiver === 'audio-2.0', offline=raw.receiver==='soundprint-1';
     check(model ? raw.pose === 'personal-64hz' && clip.rate === 44100 : raw.pose == null, 'report');
+    const modelSpec=offline ? (typeof module!=='undefined'?require('./recognize.js'):ReviewModel) : null;
     const keys = new Set();
     let last = 0;
     for (const e of raw.events) {
@@ -130,7 +137,18 @@ const ReviewAudio = (() => {
         range(e.radius,0,5500) && range(e.distance_u,0,5500) &&
         range(e.balance_db,-160,160) && range(e.level_dbfs,-160,3) &&
         (range(e.score,0,1) || str(e.score,48)), 'report');
-      if (model) {
+      if (!offline) check(e.range_min==null && e.range_max==null,'scope');
+      if (offline) {
+        // A recording carries neither world coordinates nor a listener trajectory.
+        const hasRange=e.range_min!=null || e.range_max!=null;
+        check(['origin','az','point','radius','distance_u','place','place_en','height','height_en',
+          'tone_site','key','replaces','balance_db','level_dbfs','caution','caution_en','epoch'].every(k=>e[k]==null) &&
+          modelSpec.validCue(e) && e.sharing==='none' && e.channel==='Soundprint 1 · stereo' &&
+          (e.score===null||finite(e.score)) &&
+          (e.relative_deg==null ? e.spread==null&&!hasRange : finite(e.spread)&&e.spread>0&&e.spread<=90) &&
+          (!hasRange||(finite(e.range_min)&&finite(e.range_max)&&e.range_min>=0&&
+            e.range_max<=4500&&e.range_min<e.range_max)), 'scope');
+      } else if (model) {
         check(xy(e.origin) && e.sharing === 'none' && e.epoch === 0 &&
           (e.point == null || Math.hypot(e.point[0]-e.origin[0],e.point[1]-e.origin[1]) <= 5500.001), 'scope');
         if (e.tone_site != null) {
@@ -214,7 +232,7 @@ const ReviewAudio = (() => {
     return [...active];
   }
 
-  return Object.freeze({SCHEMA,MAX_WAV,MAP_SIZE,decode,hash,scan,stereoReport,report,motion,pose,pixel,
+  return Object.freeze({SCHEMA,MAX_WAV,MAP_SIZE,decode,hash,scan,stereoReport,recognitionReport,report,motion,pose,pixel,
     cutoff,current,finalIndex,groups});
 })();
 if (typeof module !== 'undefined') module.exports = ReviewAudio;

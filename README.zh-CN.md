@@ -2,20 +2,45 @@
 
 **让游戏里的声音，也能被看见。**
 
-[English](README.md) · [播放器源码](web/index.html) · [文件格式](docs/FORMAT.md) · [构建与测试](docs/BUILD.md) · [MIT 许可证](LICENSE)
+[English](README.md) · [Windows 安装包](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe) · [免安装网页版](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip) · [模型与实测结果](docs/MODEL.md) · [MIT](LICENSE)
 
-CSIQ Audio 复盘工具能把 Counter-Strike Demo 录音中的声音呈现在时间轴和地图上。即使关掉声音，也可以从一名选手的视角回看一局比赛。你可以对比左右声道、寻找相似的声音，配合已有的声音报告，还能在地图上查看脚步、枪声和道具交互可能发生的位置。
+打开一段 CS 双声道录音或录像，在画面上看声音字幕，在右侧查看声源方向，也可以静音逐条复盘。**两个下载包都内置了识别模型**，文件只在本机处理。
 
-## 下载与安装
+## 沙二实战演示
 
-两个版本使用同一个浏览器播放器，任选其一即可。
+[![沙二 B 区回放。画面下方显示脚步、开枪和 C4 滴声，右侧扇形表示估计的声源方向。点击查看长版。](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-ZH.gif)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-ZH.mp4)
 
-| 下载 | 使用方法 |
+[查看或下载 26 秒演示（MP4）](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-ZH.mp4) · [单独打开短演示（GIF）](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-ZH.gif)
+
+这是一场真实的沙二比赛。我在 CS2 中播放 Demo，把裁掉玩家信息的画面和同一段双声道 WAV 一起导入。模型只读取录音。公开预览均为静音，拼接了两个片段，所以画面中的时间会跳转。
+
+- **录音 00:18.84–00:19.80** 可以看出重叠枪声的难点。工具标出了后方的 AWP 和 AK-47。对照 Demo，这段交火还有 M4A1-S 开火，工具没有单独标出它的枪型。
+- **录音 00:28–00:34** 可以看到脚步、C4 滴声、爆炸和连续开火。C4 滴声有字幕，方向证据不足时保留未知。
+
+## 下载安装
+
+| 任选一个版本 | 使用方法 |
 | --- | --- |
-| **[Windows x64 安装包（EXE）](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe)** | 双击下载的文件，点右上角 **中文**，再点 **安装**。安装仅对当前 Windows 账户生效，之后可从开始菜单打开 **CSIQ Audio Review Tool**。 |
-| **[免安装网页版（ZIP）](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip)** | 右键点击压缩包，选择 **全部提取**。进入解压后的文件夹，双击 `zh.html` 打开中文界面，或打开 `index.html` 使用英文界面。请将解压出的文件保留在同一目录。 |
+| **[Windows x64 安装包（EXE）](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe)** | 运行后选择 **安装**，从开始菜单打开 **CSIQ Audio Review Tool**。程序安装到当前 Windows 账户，通过浏览器打开。 |
+| **[免安装网页版（ZIP）](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip)** | 右键选择 **全部提取**，保留同一目录下的所有文件。双击 `zh.html` 打开中文界面，或打开 `index.html` 使用英文界面。无需启动服务器。 |
 
-播放器默认使用英文，随时可点右上角 **中文** 切换语言。Windows 安装包尚未签名。两个文件的 SHA-256 校验值均列在[发布说明](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest)中。
+默认语言为英文，点击右上角的 **中文** 即可切换。Windows 安装包尚未签名，可在[发布页](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest)核对 SHA-256。已安装旧版时，请先用旧版对应的安装程序卸载，也可以把新版免安装包解压到新文件夹。
+
+## 用自己的录音复盘
+
+1. 播放 Demo 时录下**同一名听者的视角**。优先使用双声道 WAV，也可以直接选择 MP4 或 WebM，或者同时选择起点一致的 WAV 和录像。原始 `.dem` 需要先在游戏里播放。
+2. 点击 **打开录音或录像**，或者直接把文件拖进页面。识别完成后会显示 **Soundprint 1**。点击 **下一条提示** 查看检测结果。画面字幕和方向图用相同的颜色、编号对应，默认静音。
+3. 用分类筛选查看某类声音。**保存识别报告** 可导出 JSON，**保存声道报告** 可导出响度变化。下次同时打开原录音和配套 JSON 即可复查。
+
+| 导入的文件 | 能查看的信息 |
+| --- | --- |
+| 双声道录音 | 声音类别、发声时相对听者的角度，证据充分时显示距离范围。正前方为 0°，正角度表示右侧。 |
+| 带双声道音轨的录像 | 同步画面、可开关的声音字幕和声源方向。 |
+| 录音和同步的 64 Hz 听者轨迹 CSV | 根据发声当时的坐标和朝向把方向投影到沙二网格上。可以添加正北朝上的 1024 × 1024 底图 PNG。 |
+
+**需要留意**，自己的声音也会被标出，诱饵弹可能被识别成枪声。微弱声音可能漏检，前后方向也可能混淆。提示无法确认阵营、身份或某人此刻的位置。[实测说明](docs/MODEL.md)分开列出了单声源和复杂场景的表现。
+
+**文件要求**为双声道 16 位 PCM WAV，44.1 或 48 kHz，最大 128 MiB。也支持浏览器能解码的双声道 FLAC、MP3、M4A、Ogg、Opus、MP4 和 WebM，最长 5 分钟，最大 180 MiB。有损压缩可能影响定位。详见[文件格式](docs/FORMAT.md)。
 
 ## 开发初衷
 
@@ -25,32 +50,8 @@ CSIQ Audio 复盘工具能把 Counter-Strike Demo 录音中的声音呈现在时
 
 随着 AI 的发展，越来越多的人能更轻松地把想象变成现实。感谢大语言模型的进步，让我有机会亲手做出这个过去只能在脑海里想象的项目。
 
-## 第一次复盘
+## 源码和许可
 
-1. **选择录音。** 打开或拖入从一名选手的 Demo 视角录制的双声道 WAV。请使用未经改动的 16 位 PCM 录音，采样率为 44.1 或 48 kHz，最大 128 MiB。播放器暂不能直接读取原始 `.dem` 文件。
-2. **定位一个声音。** 播放器默认静音。点 **上一条提示** 或 **下一条提示** 可逐条暂停查看，也可以拖动时间轴或点击列表中的时间。暂停后点 **比较这一刻**，可以在本回合中找到其他声音特征相近的片段。
-3. **添加配套文件。** 如果已有 CSIQ Audio 2.0 JSON 声音报告、听者本人的 64 Hz 轨迹 CSV 和沙二正北向 PNG 底图，可与 WAV 一起选中，也可以稍后添加。没有底图时可使用坐标网格。
+[推理代码](web/recognize.js)使用 JavaScript。直接使用源码时，在本机打开 [web/index.html](web/index.html)，把 [Soundprint-1.csiq](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Soundprint-1.csiq) 与录音一起选入。两个发布包已经内置权重。校验方法见[构建与测试](docs/BUILD.md)。
 
-## 能看见什么
-
-| 打开的文件 | 可以复盘的内容 |
-| --- | --- |
-| 双声道 WAV | 左右声道波形、响度突变、两侧响度差、相似片段，还可以导出声道报告。 |
-| WAV 和匹配的声音报告 | 报告中随时间出现的声音分类、估计方位和位置及其修正。可按移动、枪械等类别筛选。 |
-| 加入个人轨迹 CSV 或沙二 PNG | 轨迹提供听者的位置与朝向。底图可替换坐标网格。 |
-
-仅打开 WAV 时，播放器会计算声学特征。声音类别和地图位置来自配套的识别报告。播放器校验录音指纹，按提示实际可用的时间显示更新。勾选 **查看整回合索引** 后可以浏览完整记录。相似片段搜索也会比较整段录音。这两项复盘操作都不会提前更新当前时刻的提示。
-
-标记表示过去某个声音发生时的估计位置。只有方向时显示扇形。没有提示可能是声音被遮蔽或识别遗漏。无法据此确定某个人的身份、阵营或当前位置。
-
-## 本地使用
-
-安装版和免安装版均可用桌面浏览器打开，无需服务器、登录或联网。文件只在本机处理。**关闭回合** 会清空当前工作界面。只有主动保存时才会导出声道报告。
-
-请保留安装时使用的程序。如需卸载或替换旧版本，先运行该版本的安装程序并选择 **卸载**。如果你下载的是 GitHub 源码压缩包，完整解压后请打开 `web/index.html`。
-
-## 开源许可
-
-CSIQ Audio 复盘工具采用 [MIT 许可证](LICENSE) 开源。分发软件副本时，请保留版权声明和许可声明。
-
-本仓库未附带比赛录音、游戏素材、玩家数据或模型权重。请使用有权复盘的资料。CSIQ Audio 为独立项目。Counter-Strike 是 Valve Corporation 的商标，项目未获得官方背书。
+原创代码及 Soundprint 1 推理权重采用 [MIT 许可证](LICENSE)。演示中的游戏画面权利归原权利人所有，请使用有权复盘的录音。Counter-Strike 是 Valve Corporation 的商标。本项目独立开发，未获得官方背书。

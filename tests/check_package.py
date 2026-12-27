@@ -3,29 +3,36 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import argparse
+import base64
+import re
 import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build import SOURCES, APP, sha
+from build import SOURCES, APP, sha, portable_files, WEIGHTS, WEIGHTS_SHA
 from validate_repo import ROOT, SOURCE, DOCS, WEB, ARCHIVE, SETUP, RELEASE, require, validate
 
 
 def check(folder):
     validate()
     checks = (folder / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
-    require(len(checks)==3, "Unexpected manifest length")
-    for row, name in zip(checks, [SETUP, ARCHIVE, SOURCES]):
+    require(len(checks)==4, "Unexpected manifest length")
+    for row, name in zip(checks, [SETUP, ARCHIVE, SOURCES, WEIGHTS]):
         require(row==sha((folder/name).read_bytes())+"  "+name, "Wrong SHA-256 for "+name)
     source = {n:(ROOT/n).read_bytes() for n in SOURCE}
     for name in ("README.md", "README.zh-CN.md"):
-        for asset in (SETUP, ARCHIVE):
+        for asset in (SETUP, ARCHIVE, WEIGHTS):
             link = f"]({RELEASE}/download/{asset})".encode()
             require(link in source[name] and (folder/asset).is_file(), "Missing download for "+name)
     print("PASS | English and Chinese download links match the built release assets")
-    player = {n:source["web/"+n] for n in WEB}
-    player["zh.html"] = player["index.html"]
+    weights = (folder/WEIGHTS).read_bytes()
+    require(sha(weights)==WEIGHTS_SHA, "Unexpected model digest")
+    player = portable_files(source, weights)
+    for lang in ("index.html", "zh.html"):
+        embedded = re.findall(rb'id="model-data" type="application/octet-stream">([^<]+)</script>', player[lang])
+        require(len(embedded)==1 and base64.b64decode(embedded[0], validate=True)==weights, "Bad embedded weights")
+    print("PASS | public inference weights match in both languages")
     license_text = (ROOT/"LICENSE").read_bytes()
     for name, expected in ((SOURCES,source),(ARCHIVE,{**player,"LICENSE":license_text})):
         with ZipFile(folder/name) as z:

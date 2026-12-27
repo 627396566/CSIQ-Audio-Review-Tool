@@ -2,20 +2,45 @@
 
 **See the game through sound.**
 
-[简体中文](README.zh-CN.md) · [Player source](web/index.html) · [File formats](docs/FORMAT.md) · [Build and test](docs/BUILD.md) · [MIT License](LICENSE)
+[简体中文](README.zh-CN.md) · [Windows installer](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe) · [Portable player](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip) · [Model and results](docs/MODEL.md) · [MIT](LICENSE)
 
-CSIQ Audio Review Tool helps you analyze and visualize sound in Counter-Strike demos. Follow a round from one player’s perspective, even with the volume off. Compare the left and right channels of a recording, find similar sounds and, with a matching sound report, see where footsteps, gunfire or grenade interactions may have occurred.
+Open a stereo recording or video of a Counter-Strike round. Follow the action with sound captions, a directional display and a timeline you can step through with the volume off. **Both downloads include the recognition model.** Your files stay on your device.
+
+## Dust II in the player
+
+[![A Dust II replay with gunfire and footsteps behind the listener, followed by C4 beeps and a grenade blast. The compass shows estimated bearings. Open the longer review.](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-EN.gif)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-EN.mp4)
+
+[Watch or download the 26-second review (MP4)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-EN.mp4) · [Open the short loop (GIF)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/download/v1.1.0/Dust-II-Review-EN.gif)
+
+The clips show a real Dust II demo replayed in CS2. I paired the cropped picture with a stereo WAV from the same replay. The viewer ran on the WAV alone. The published previews are silent and show two excerpts, so the recording clock jumps between them.
+
+- **00:18.84–00:19.80** on the recording clock shows why overlapping shots are tricky. The player picks up an AWP and an AK-47 behind the listener. The demo also records M4A1-S shots in that exchange. They do not get a separate weapon label here.
+- **00:28–00:34** shows footsteps, C4 beeps, an explosion and a burst of fire. A beep gets a caption even when the direction is unknown.
 
 ## Download and install
 
-Both downloads open the same player in your browser. Choose one.
-
-| Download | How to start |
+| Choose one | Get started |
 | --- | --- |
-| **[Windows x64 installer (.exe)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe)** | Run the downloaded file and select **Install**. Open **CSIQ Audio Review Tool** from the Start menu. The installer sets it up for your Windows account. |
-| **[Portable web player (.zip)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip)** | Choose **Extract All**, then open `index.html` in a desktop browser. Keep the extracted files together. No installation or server is required. |
+| **[Windows x64 installer (.exe)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Install-CSIQ-Audio-Review-Tool.exe)** | Run the installer, choose **Install** and open **CSIQ Audio Review Tool** from the Start menu. It installs for your Windows account and opens in your browser. |
+| **[Portable web player (.zip)](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/CSIQ-Audio-Review-Tool-Web.zip)** | Choose **Extract All**. Keep the folder together and open `index.html` in a desktop browser. No installer or local server is needed. |
 
-English is the default. Select **中文** at the top right to switch languages. The Windows installer is unsigned. You can check both downloads against the SHA-256 hashes in the [release notes](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest).
+English is the default. Select **中文** to switch. The Windows installer is unsigned. Compare your download with the SHA-256 hashes in the [release](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest). If you installed an earlier version, run its original installer to remove it first, or extract the new portable player into a fresh folder.
+
+## Review your own recording
+
+1. Record **one perspective** during demo playback. A stereo WAV works best. You can also open a supported MP4 or WebM directly, or select a synchronized WAV and video together. Raw `.dem` files need to be replayed first.
+2. Choose **Open recording** or drop the file into the player. Wait for **Soundprint 1**. Select **Next cue** to pause at the first detection. The captions and numbered compass markers share the same colors and numbers. Playback starts muted.
+3. Use the filters to isolate sounds. **Save sound report** exports the estimates as JSON. **Save stereo report** exports level changes. Reopen the matching recording and JSON together to review a saved result.
+
+| What you have | What you can see |
+| --- | --- |
+| Stereo audio | Sound type, estimated angle at the time of the sound, and a broad distance range when supported. Zero degrees is straight ahead. Positive angles are to the right. |
+| Video with stereo audio | The same estimates alongside the recorded picture, with optional sound captions. |
+| Audio and your synchronized 64 Hz listener CSV | Directions projected onto a Dust II grid from the listener’s position and heading at each sound. You can supply a north-up 1024 × 1024 map PNG. |
+
+**Limits.** Your own sounds are included. Decoys can resemble real gunfire. The model can miss quiet sounds and confuse front with back. A cue cannot establish a player’s identity, team or present location. The [model card](docs/MODEL.md) separates isolated tests from crowded scenes.
+
+**File support.** Stereo 16-bit PCM WAV at 44.1 or 48 kHz up to 128 MiB. Browser-supported stereo FLAC, MP3, M4A, Ogg, Opus, MP4 and WebM up to five minutes and 180 MiB. Lossy compression can affect spatial cues. See [file formats](docs/FORMAT.md) for details.
 
 ## Why I built it
 
@@ -25,32 +50,8 @@ My goal in life is to use technology to bring more happiness to more people. If 
 
 AI is making it easier for people to turn ideas into reality. I’m grateful for the advances in large language models that gave me the chance to build a project I once could only dream about.
 
-## Review your first round
+## Source and license
 
-1. **Choose one recording.** Open or drag in a stereo WAV recorded from one player’s demo perspective. Use uncompressed 16-bit PCM at 44.1 or 48 kHz, up to 128 MiB. Start with the original file. The player cannot read a raw `.dem` file.
-2. **Review a moment.** Playback starts muted. Use **Next cue** or **Previous cue** to pause on a sound, or choose a timestamp on the timeline. Pause and choose **Compare this moment** to find other parts of the recording with a similar acoustic pattern.
-3. **Add context if available.** Select a matching CSIQ Audio 2.0 JSON report, the listener’s 64 Hz CSV and an optional north-up Dust II PNG. You can select the files together with the WAV. The grid also works without a map image.
+The [inference code](web/recognize.js) runs in JavaScript. To use a source checkout, open [web/index.html](web/index.html) locally and select [Soundprint-1.csiq](https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest/download/Soundprint-1.csiq) together with your recording. The packaged editions already have these weights. [Build and test instructions](docs/BUILD.md) include the integrity checks.
 
-## What the player shows
-
-| Files you open | What you can review |
-| --- | --- |
-| Stereo WAV | Two waveforms, sudden changes in level, left/right balance, a similarity search and an exportable stereo report. |
-| WAV and a matching sound report | The report’s time-stamped sound categories, estimated bearings and locations, including corrections. A category filter helps separate movement, weapons and other cues. |
-| Additional listener CSV or Dust II PNG | Position and heading of the listener when a track is supplied. A map image can replace the coordinate grid. |
-
-A WAV alone provides acoustic measurements. Sound names and map estimates come from an existing recognition report. The player checks the recording fingerprint and applies updates only as they become available. **Browse the entire round** opens a retrospective index. Similarity search also looks across the whole recording. Neither changes what the player displays for the current moment.
-
-A marker describes a past sound. A direction without a distance appears as a sector. A missing cue can mean a sound was masked or missed. These estimates cannot establish a person’s identity, team or current location.
-
-## Local use
-
-The installed and portable players run in a desktop browser without a server, sign-in or network connection. Files stay on your device. **Close round** clears the working view. The player writes a report only when you choose to save one.
-
-Keep the installer you used. To uninstall or replace an earlier build, run that build’s installer and select **Remove**. If you downloaded the source code instead of the portable ZIP, open `web/index.html` after extracting it.
-
-## License
-
-CSIQ Audio Review Tool is released under the [MIT License](LICENSE). Please keep the copyright and license notices with copies of the software.
-
-This repository contains no recordings, game assets, player data or model weights. Please use material you have permission to review. CSIQ Audio is an independent project. Counter-Strike is a trademark of Valve Corporation. No affiliation or endorsement is implied.
+The original code and Soundprint 1 inference weights are available under the [MIT License](LICENSE). Gameplay in the walkthrough remains the property of the respective rights holders. Use recordings you have permission to review. Counter-Strike is a trademark of Valve Corporation. This is an independent project with no official affiliation or endorsement.

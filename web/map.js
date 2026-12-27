@@ -78,14 +78,29 @@ const ReviewMap = (() => {
       c.lineWidth=5/scale;c.strokeStyle='#bfe3ff';c.stroke();
     }
 
-    const points=[], cones=[];
+    const points=[], cones=[], regions=[];
+    // Rotate a relative estimate only with the listener pose at the sound time.
+    // Keep the whole annular sector, never infer a unique point or silently use a later pose.
     for (const cue of cues) {
       const e=cue.e;
+      if (!e.origin && Number.isFinite(e.relative_deg)) {
+        const at=ReviewAudio.pose(track,e.observed);
+        if(at && e.spread){
+          const [x,y]=pixel(at);
+          const mark={x,y,color:colors[e.group],id:cue.id,angle:(e.relative_deg-at[2])*deg,width:e.spread*deg};
+          if(e.range_max)regions.push({...mark,lo:e.range_min/4.4,hi:e.range_max/4.4});
+          else cones.push(mark);
+        }
+        continue;
+      }
       if (!e.origin) continue;
       const [x,y]=pixel(e.origin), color=colors[e.group];
       const mark={x,y,color,id:cue.id};
       if (e.point) points.push({...mark,at:pixel(e.point),radius:e.radius});
       else if (Number.isFinite(e.az) && Number.isFinite(e.spread) && e.spread>0 && e.spread<180) cones.push({...mark,angle:-e.az*deg,width:e.spread*deg});
+    }
+    for(const {x,y,color,angle,width,lo,hi} of regions){
+      wedge(c,x,y,lo,hi,angle,width,color,3/scale);
     }
     for (const {x,y,color,angle,width} of cones) {
       const radius=177/scale; // This constant is a symbol size, never a measured distance.
@@ -122,8 +137,60 @@ const ReviewMap = (() => {
     }
     c.restore();
     canvas.dataset.spots=String(points.length);
+    canvas.dataset.sectors=String(regions.length);
     canvas.dataset.bearings=String(cones.length);
-    return {hasPose:!!pose,anchor:!!lastOrigin,spots:points.length,bearings:cones.length};
+    return {hasPose:!!pose,anchor:!!lastOrigin,spots:points.length+regions.length,bearings:cones.length};
   }
-  return Object.freeze({paint,readImage,colors});
+  function wedge(c,x,y,inner,outer,angle,half,color,width){
+    c.beginPath();
+    c.arc(x,y,outer,angle-half,angle+half);
+    if(inner>0)c.arc(x,y,inner,angle+half,angle-half,true);
+    else c.lineTo(x,y);
+    c.closePath();
+    c.fillStyle=color+'36';c.fill();
+    c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  }
+  function compass(canvas,rows){
+    const c=canvas.getContext('2d'), x=320, y=255;
+    const directional=rows.filter(q=>Number.isFinite(q.e.relative_deg));
+    c.clearRect(0,0,640,512);
+    c.save();c.translate(x,y);
+    c.textAlign='center';c.textBaseline='middle';
+    c.strokeStyle='#345351';c.lineWidth=1.7;
+    for(const r of [72,133,193]){
+      c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke();
+    }
+    for(let i=0;i<72;i++){
+      c.rotate(Math.PI/36);
+      c.beginPath();c.moveTo(0,-(i%9?201:209));c.lineTo(0,-193);c.stroke();
+    }
+    c.beginPath();c.moveTo(0,-193);c.lineTo(0,193);c.moveTo(-193,0);c.lineTo(193,0);c.stroke();
+    c.fillStyle='#b4d1ca';c.font='600 24px "Segoe UI", sans-serif';
+    c.fillText(t('Front','前'),0,-232);c.fillText(t('Back','后'),0,234);
+    c.fillText(t('Left','左'),-257,0);c.fillText(t('Right','右'),257,0);
+    const drawn=[],visible=[];
+    for(const row of directional){
+      const {e,id}=row;
+      if(drawn.length>=7) break;
+      const color=colors[e.group], angle=(e.relative_deg-90)*deg;
+      const half=Math.min(70,e.spread||25)*deg;
+      // Stack nearby numbers along their bearings. Keep further overlaps in the text list.
+      const marker=[159,109,59].map(radius=>({x:radius*Math.cos(angle),y:radius*Math.sin(angle)}))
+        .find(p=>!drawn.some(d=>Math.hypot(p.x-d.x,p.y-d.y)<48));
+      if(!marker) continue;
+      wedge(c,0,0,31,192,angle,half,color,2);
+      c.beginPath();c.moveTo(32*Math.cos(angle),32*Math.sin(angle));c.lineTo(193*Math.cos(angle),193*Math.sin(angle));
+      c.lineWidth=3;c.strokeStyle=color;c.stroke();
+      drawn.push({color,...marker,id});visible.push(row);
+    }
+    for(const {color,x:a,y:b,id} of drawn.reverse()){
+      dot(c,a,b,23,color,'#0d2527',1);
+      c.font='bold 25px "Segoe UI",sans-serif';c.fillStyle='#0d2527';c.fillText(String(id),a,b);
+    }
+    c.beginPath();c.moveTo(0,-23);c.lineTo(-17,16);c.lineTo(0,10);c.lineTo(17,16);c.closePath();
+    c.fillStyle='#f1f9f8';c.fill();c.restore();
+    canvas.dataset.bearings=String(visible.length);
+    return visible;
+  }
+  return Object.freeze({paint,compass,readImage,colors});
 })();

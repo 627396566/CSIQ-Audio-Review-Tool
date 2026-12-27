@@ -14,6 +14,13 @@ build/
 *.flac
 *.mp3
 *.mp4
+*.webm
+*.gif
+*.csiq
+*.m4a
+*.ogg
+*.dem.bz2
+*.ckpt
 *.png
 *.jpg
 *.webp

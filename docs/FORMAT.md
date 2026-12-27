@@ -1,43 +1,46 @@
-# Inputs and timing
+# Files and timing
 
-[English README](../README.md) · [中文说明](#文件和时间)
+[English README](../README.md) · [中文](#文件和时间) · [Model card](MODEL.md)
 
-Open one recorded perspective at a time. With a WAV already open, add or remove companion files individually. Selecting a different WAV starts a new round and clears its companions. An invalid selection leaves the previous round in place.
+The player accepts one recorded perspective. Opening a new recording starts a new review. Use **Add companion files** to attach a video, report, listener track or map to the current review. Remove a companion by clicking its chip. An invalid selection leaves the previous review intact.
 
-| Input | Meaning | Limits |
+| File | Meaning | Limits |
 | --- | --- | --- |
-| WAV | One listener’s unmodified stereo PCM | RIFF little-endian, uncompressed format 1, signed 16-bit samples, 44,100 or 48,000 Hz, 20 ms minimum, 128 MiB maximum |
-| JSON | A matching stereo or CSIQ Audio 2.0 report | UTF-8, up to 16 MiB and 25,000 messages |
-| CSV | Optional listener pose, one row per 1/64 second in ascending order | UTF-8, up to 12 MiB, starts at zero |
-| PNG | Optional north-up Dust II overview provided by the reviewer | 1024 × 1024, up to 8 MiB |
+| WAV | Preferred input, one listener’s stereo PCM | RIFF format 1, little-endian, signed 16-bit, 44,100 or 48,000 Hz, 20 ms minimum, 128 MiB maximum |
+| FLAC, MP3, M4A, Ogg, Opus | Stereo audio decoded by the browser | Up to five minutes and 180 MiB. Decoder support varies. |
+| MP4 or WebM | A picture with stereo audio, or an optional picture paired with separate audio | Up to 180 MiB. Five minutes alone, up to 780 s as a companion. Duration must agree with the recording within 0.3 s. |
+| JSON | A single-listener report matching the recording | UTF-8, up to 16 MiB and 25,000 messages |
+| CSV | Optional listener pose, one row every 1/64 s | UTF-8, up to 12 MiB, starts at zero |
+| PNG | Optional user-provided north-up Dust II overview | 1024 × 1024, up to 8 MiB |
+| .csiq | Soundprint 1 weights for a source checkout | Exactly 814,100 bytes and the pinned [SHA-256](MODEL.md). Both downloads embed the same bytes. |
+
+A separate recording takes precedence over video audio. The picture follows the audio clock and its own sound is muted. Duration agreement alone cannot confirm identical start times. Select the same interval and perspective. Non-WAV inputs use the browser’s stereo decode at 48 kHz and 16-bit quantization. Re-encoding, decoder differences, stereo widening, added commentary or music can change the results. A mono track cannot support the spatial model.
 
 ## Read a report
 
-`csiq.personal-audio/1` is the existing single-listener report format. The required header carries `schema`, `receiver`, `sample_rate`, `pcm_sha256`, `seconds`, `analyzed`, `pose` and `events`. SHA-256 covers the original interleaved PCM data bytes, including any partial final frame of analysis. The WAV header is excluded. The hash checks that the audio matches. It cannot authenticate the author or prove that any label is correct.
+The single-listener format is `csiq.personal-audio/1`. Its header includes `schema`, `receiver`, `sample_rate`, `pcm_sha256`, `seconds`, `analyzed`, `pose` and `events`. SHA-256 covers all interleaved PCM bytes, excluding the WAV header. A digest matches decoded audio. It cannot authenticate the author of a report or establish that an estimate is correct.
 
-- `stereo-onsets` reports describe rises in level. Each complete 20 ms block uses only that block and its past. The stereo difference is right minus left in dB. A level difference alone does not determine front/back, class or distance. The save button exports these measurements only, including when a recognition report is open.
-- `audio-2.0` uses a 44.1 kHz recording and `personal-64hz` pose. Only compatible single-listener reports with unknown identity and team are accepted. Do not add other perspectives. The player reads existing estimates without generating new model labels.
+- **soundprint-1** is the bundled inference path. `pose` is null. Each cue contains a time, category, bilingual label and optional estimated bearing and range. `relative_deg` is signed clockwise from the listener’s facing direction at the sound time. Zero means straight ahead. `spread` is a display half-angle. `range_min` and `range_max`, when present, are game units. A null bearing carries no range. The model emits no player identity, team, world coordinate or tactical callout. `score` is a detector score, not a calibrated probability. The separate C4 tone test has no score.
+- **stereo-onsets** describes changes in channel levels at 20 ms intervals. The stereo difference is right minus left in dB. **Save stereo report** exports these measurements independently of the recognition layer.
+- **audio-2.0** is an optional existing report paired with 44.1 kHz PCM and `personal-64hz` pose. The player can display compatible point and radius estimates, bearings and corrections. Imported reports take display precedence. Remove the report chip to return to the estimates made from your recording.
 
-Times are seconds from the start of the WAV. `observed` is the reported sound time. A cue is eligible at `available` and expires at `until`. A correction references a previous `key` using `replaces`. A cancellation withdraws the old cue at its own availability time. Searching or opening the full index is a separate retrospective action. Seeking back reconstructs the cue list for that point.
+All times are seconds from the recording start. `observed` is the sound time. `available` is the earliest time the cue can be shown. `until` ends its display. For Soundprint 1 the required right context is 160 ms. The final incomplete window stays unclassified. This delay describes audio evidence, independently of the time taken to load and process a file. A legacy `replaces` retires a previous `key` only when the correction arrives. Similar shots may share a marker. Individual observations remain in the history.
 
-A reported `point` and optional `radius` describe a past sound estimate in game units. A sector shows direction only. Similar shots can share a visual label while their entries remain individually accessible in the history. The position of a person after the event is unknown.
+Seeking back rebuilds the as-of display. The overview waveforms, explicit **Browse the entire round** option and similarity search can use the full recording for review. None of them feeds the classifier.
 
 ## Listener track and map
 
-The exact CSV header is `time_s,x,y,yaw_deg,vx,vy`. Times are multiples of 1/64, positions are in game units and velocities are in units per second. The player draws the last available sample and up to two seconds of past positions. It checks duration against the recording and, where possible, compares the listener coordinates to recorded observation origins with a 64-unit tolerance. This cannot establish the identity of the listener. Pair the files carefully.
+Use the exact header `time_s,x,y,yaw_deg,vx,vy`. Time starts at 0 and advances by 0.015625 s. Coordinates are game units, yaw is degrees, velocity is game units per second. Supply one row per 64 Hz sample, within one row of the recording duration. The player uses the latest available pose, without interpolating toward the next one. For imported point reports it also checks listener origins within 64 units. The checks cannot confirm a listener’s identity.
 
-In the fixed north-up 1024 px grid, pixel coordinates are `((x + 2476) / 4.4, (3239 - y) / 4.4)`. Check alignment before using a custom map. A direction marker’s drawn length has no distance meaning.
-
-## Compare a moment
-
-The comparison covers a 280 ms window around the selection. It compares the stereo spectral energy in 17 bands from 45 Hz to 20 kHz over 14 successive frames, using a windowed 1024-point FFT. Up to five similar, separated candidates are returned. A similarity score is not a class probability. Overlapping sounds may give misleading results.
+Pixels on the 1024 px grid are `((x + 2476) / 4.4, (3239 - y) / 4.4)`. The direction on the grid is `relative_deg - yaw_deg` clockwise from right. Each sector is anchored to the pose at the original sound, even if the listener later turns. Only bounded sectors show distance. Custom backgrounds require manual alignment checks. There is no extrapolation of a person’s current position.
 
 ## 文件和时间
 
-每次只打开同一名听者的一段原始 WAV。上表列出了文件大小和格式限制。切换 WAV 会清除上一回合配套文件。报告使用 `csiq.personal-audio/1` 格式。指纹校验覆盖原始 PCM 字节，能核对录音是否配套，不能证明标签正确。保存的声道报告只包含声学测量。
+一次只复盘一个听者的录音。打开新录音会开始新的复盘。使用 **添加配套文件** 附加录像、报告、轨迹或底图，点击文件标签即可移除。文件未通过检查时保留当前复盘。
 
-时间从 WAV 起点开始计算。`observed` 表示发声时间，`available` 表示提示可用时间，`until` 表示到期时间。修正和撤销仅在送达时生效。拖回较早时刻会恢复当时的记录。整回合索引和相似片段搜索属于回顾操作，结果不会写入当前提示。
-
-个人轨迹表头必须为 `time_s,x,y,yaw_deg,vx,vy`。时间从 0 起，每秒 64 行，速度单位为游戏单位每秒。轨迹长度须匹配录音，有观测原点时还会比对听者位置，容差为 64 游戏单位。轨迹展示仅使用当时及之前的样本。沙二底图须正北向、1024 × 1024 像素，请自行核对坐标对齐。圈表示报告提供的范围，扇形仅表示方向，标记不代表人物当前的位置。
-
-比较功能按 280 毫秒窗口搜索频谱相似片段，最多返回五个候选。相似分数无法确认声音类型或发声者。重叠声音可能影响结果。
+- 建议使用双声道 16 位 PCM WAV，44.1 或 48 kHz，20 毫秒起，最大 128 MiB。浏览器可以解码的双声道 FLAC、MP3、M4A、Ogg、Opus、MP4、WebM 可直接导入，最长 5 分钟，最大 180 MiB。其他格式解码为 48 kHz 双声道 16 位 PCM。压缩、混音和声道增强都可能影响结果。
+- 同时选择录音和录像时，单独录音负责播放和识别，录像只提供画面。配套录像最长 780 秒，音画时长差不超过 0.3 秒。请自行确认起点和视角一致。
+- **保存识别报告** 导出 `soundprint-1` 估计。**保存声道报告** 导出 `stereo-onsets` 的左右响度变化。兼容已有的 `audio-2.0` 单视角报告。报告优先展示，移除后可回到本机识别结果。JSON 最大 16 MiB，最多 25,000 条记录。按解码后 PCM 的 SHA-256 匹配，重新编码或更换解码器后指纹可能变化。
+- `observed` 是发声时间，`available` 是最早可提示时间，`until` 是提示消失时间。Soundprint 1 需要额外 160 毫秒声音证据，末尾不足的窗口不生成标签。回退时按当时已送达的信息重建。整段波形、全回合索引和相似片段搜索用于复盘，不参与分类。
+- `relative_deg` 以发声时听者的正前方为零，顺时针为正。`spread` 是扇形半角。`range_min` 和 `range_max` 表示距离范围，单位为游戏单位。分值未经概率校准。C4 滴声只标记时间和类别。
+- 可选的听者 CSV 最大 12 MiB，表头为 `time_s,x,y,yaw_deg,vx,vy`，从零起每 0.015625 秒一行。只使用当时和此前的坐标。底图为正北朝上的沙二 PNG，1024 × 1024，最大 8 MiB。渐淡扇形只表示方向，有边界的扇形包含距离范围。声源估计保留在发声时的位置。

@@ -5,7 +5,14 @@
   const frame=$('timeline').getContext('2d'), background=document.createElement('canvas');
   const messages={
     wav:['Choose a complete 16-bit PCM stereo WAV at 44.1 or 48 kHz, up to 128 MiB.','请选择完整的 44.1 或 48 kHz、16 位 PCM 双声道 WAV，大小不超过 128 MiB。'],
-    files:['Choose one WAV and at most one JSON, CSV and PNG per round.','每个回合请选择一个 WAV，最多各配一个 JSON、CSV 和 PNG。'],
+    files:['Choose one recording and at most one of each companion file.','请选择一份录音或录像，每类配套文件最多一个。'],
+    format:['Use a supported stereo audio file, up to 180 MiB and five minutes.','请使用浏览器支持的双声道音频，最大 180 MiB、5 分钟。'],
+    ready:['Model loaded. Open a recording.','模型已加载，请打开录音或录像。'],
+    source:['Model missing. Add the matching .csiq file for recognition. Only stereo levels are shown.','缺少配套 .csiq 模型，当前只能看声道响度。请添加模型文件。'],
+    weights:['Model verification failed. Use the intact package with this version.','权重校验失败，请用此版本的完整安装包或免安装包。'],
+    video:['Choose a playable local MP4 or WebM up to 180 MiB. Standalone videos must be under five minutes.','请选择浏览器可播放的本机 MP4 或 WebM，最大 180 MiB，单独导入时不超过 5 分钟。'],
+    sync:['The picture and audio differ by over 0.3 s. Use files with a shared start and duration.','影音时长相差超过 0.3 秒，请选择起点和时长一致的文件。'],
+    decode:['Could not decode stereo audio. Try a 16-bit stereo WAV.','无法解码双声道音轨，请尝试 16 位双声道 WAV。'],
     pair:['The recording fingerprint does not match the report. Keep the original audio unchanged.','录音指纹与报告不符。请使用未经改动的配套录音。'],
     report:['Check the report format, duration and cue order. Use CSIQ Audio JSON under 16 MiB.','请检查报告格式、时长和时间顺序。支持不超过 16 MiB 的 CSIQ Audio JSON。'],
     scope:['This report contains information outside one listener’s audio observations.','报告中有超出单名听者声音观测范围的内容。'],
@@ -44,6 +51,8 @@
   }
   function clearFile() {
     audio.pause();
+    setVideo(null);
+    if(active?.picture)URL.revokeObjectURL(active.picture.url);
     audio.removeAttribute('src');
     audio.load();
     if (active) {
@@ -62,6 +71,9 @@
     fullIndex=[];
     $('log').replaceChildren();
     $('cues').replaceChildren();
+    $('captions').replaceChildren();
+    $('readout').textContent='';
+    $('direction').getContext('2d').clearRect(0,0,640,512);
     $('filters').replaceChildren();
     document.querySelector('.skip').href='#open';
     $('filelist').replaceChildren();
@@ -71,10 +83,10 @@
     background.width=1;
   }
   function close() {
-    generation++;
+    generation++;$('job').hidden=true;
     clearFile(); show(null);
     $('player').hidden=true; $('start').hidden=false; $('leave').hidden=true;
-    document.body.classList.remove('reviewing');
+    document.body.classList.remove('reviewing','with-video');
     $('open').focus(); window.scrollTo(0,0);
   }
 
@@ -83,36 +95,100 @@
     catch {throw Error('report');}
   }
 
+  const video=$('video'), embedded=$('model-data').textContent.trim();
+  $('sourceTip').hidden=!!embedded;
+  let network=null, statusFraction=0;
+  const fileTypes='.wav,.mp4,.webm,.csv,.json,.png,.csiq,.'+ReviewRecording.extensions.join(',.');
+  let adding=false;
+  function progress(fraction) {
+    statusFraction=fraction;
+    $('job').hidden=false;
+    $('progress').value=fraction;
+    $('jobText').textContent=t('Analyzing locally','正在本机识别')+' · '+Math.floor(fraction*100)+'%';
+  }
+  $('cancelJob').onclick=()=>{
+    generation++;$('job').hidden=true;show(null);
+  };
+  function setVideo(next) {
+    video.pause();
+    if (next) video.src=next.url;
+    else video.removeAttribute('src');
+    video.muted=true;video.load();
+    $('footage').hidden=!next;
+  }
+  function analyzeMode(next,doc) {
+    next.events=doc?A.report(doc,next.clip,next.hash):next.inferred||next.scan.events;
+    next.offline=doc?doc.receiver===ReviewModel.receiver:!!next.inferred;
+    next.model=next.offline||doc?.receiver==='audio-2.0';
+  }
   // Validate the entire selection before committing it. A failed addition leaves the previous round intact.
-  async function load(selection, jumpTo=null) {
+  async function load(selection, companion=false) {
     if (!selection.length) return;
     const id=++generation;
-    audio.pause(); show('loading');
-    let texture=null;
+    audio.pause(); show('loading');$('job').hidden=true;
+    let texture=null,picture=null,committed=false;
     try {
       const picks={};
       for (const file of selection) {
-        const ext=file.name.toLowerCase().split('.').pop();
-        if (!['wav','csv','json','png'].includes(ext) || picks[ext]) throw Error('files');
+        let ext=file.name.toLowerCase().split('.').pop();
+        if (!fileTypes.split(',').includes('.'+ext))throw Error('files');
+        if(ext==='mp4'||ext==='webm')ext='video';
+        if(ReviewRecording.extensions.includes(ext))ext='audio';
+        if(picks[ext]) throw Error('files');
         picks[ext]=file;
       }
-      if (!picks.wav && !active) throw Error('files');
-      const next=picks.wav?{}:{...active};
-      if (picks.wav) {
-        if (picks.wav.size>A.MAX_WAV) throw Error('wav');
-        next.clip=A.decode(await picks.wav.arrayBuffer());
-        if (id!==generation) return;
+      if(picks.wav && picks.audio)throw Error('files');
+      const solo=picks.video&&!picks.wav&&!picks.audio&&(!active||!companion);
+      const fresh=!!(picks.wav||picks.audio||solo);
+      let model=network;
+      if(picks.csiq){
+        if(picks.csiq.size!==ReviewModel.BYTES)throw Error('weights');
+        model=await ReviewModel.weights(await picks.csiq.arrayBuffer());
+        if(id!==generation)return;
+        if(selection.length===1 && !active){
+          network=model;$('sourceTip').hidden=true;show('ready');return;
+        }
+      }
+      if(!fresh && !active)throw Error('files');
+      const next=fresh?{}:{...active};
+      if(picks.video){
+        picture=await ReviewRecording.video(picks.video,solo);
+        next.picture=picture;next.videoName=picks.video.name;
+        if(id!==generation)return;
+      }
+      if(fresh){
+        if(picks.wav?.size>A.MAX_WAV)throw Error('wav');
+        const bytes=solo?await ReviewRecording.audioTrack(picks.video):picks.audio?
+          await ReviewRecording.audio(picks.audio,picks.audio.name.toLowerCase().split('.').pop()):await picks.wav.arrayBuffer();
+        if(id!==generation)return;
+        next.clip=A.decode(bytes);
         next.scan=A.scan(next.clip);
         next.hash=globalThis.crypto?.subtle ? await A.hash(next.clip.samples) : null;
-        next.name=picks.wav.name;
-        next.events=next.scan.events;
+        next.name=(picks.wav||picks.audio||picks.video).name;
+        next.recording=picks.wav||new Blob([bytes],{type:'audio/wav'});
+      }
+      if(next.picture && Math.abs(next.picture.seconds-next.clip.seconds)>.3)throw Error('sync');
+      if(fresh||picks.csiq){
+        if(!model&&embedded) model=await ReviewModel.weights(embedded);
+        if(id!==generation)return;
+        if(model){
+          show(null);progress(0);
+          next.inferred=await ReviewModel.recognize(next.clip,model,async f=>{
+            if(id!==generation)return false;
+            progress(f);
+            await new Promise(done=>setTimeout(done,0));
+            return id===generation;
+          });
+          if(id!==generation||!next.inferred)return;
+        }
+        if(!next.report)analyzeMode(next,null);
       }
       if (picks.json) {
         if (!next.hash) throw Error('crypto');
         if (picks.json.size>16777216) throw Error('report');
         const doc=readJSON(await picks.json.text());
-        next.events=A.report(doc,next.clip,next.hash);
-        next.model=doc.receiver==='audio-2.0';
+        if(!doc) throw Error('report');
+        analyzeMode(next,doc);
         next.report=picks.json.name;
       }
       if (picks.csv) {
@@ -126,34 +202,46 @@
         next.texture=texture;
         next.mapName=picks.png.name;
       }
-      if (id!==generation) {texture?.image.close();return;}
-      if (picks.wav) {
-        next.url=URL.createObjectURL(picks.wav);
+      if(id!==generation)return;
+      if(fresh){
+        next.url=URL.createObjectURL(next.recording);
         clearFile();
         audio.src=next.url;
         slider.max=Math.ceil(next.clip.seconds*1000);
-      } else if (texture) active.texture?.image.close();
-      active=next; page=0;  group='all';
+      }else{
+        if(texture)active.texture?.image.close();
+        if(picture&&active.picture)URL.revokeObjectURL(active.picture.url);
+      }
+      network=model;
+      $('sourceTip').hidden=!!(network||embedded);
+      if(picture)setVideo(picture);
+      committed=true;
+      active=next;page=0;group='all';
       $('player').hidden=false; $('start').hidden=true; $('leave').hidden=false;
       document.body.classList.add('reviewing');
       document.querySelector('.skip').href='#play';
       $('name').textContent=active.name;
-      $('play').focus(); show(null); render();
-      if (Number.isFinite(jumpTo)) seek(jumpTo);
+      $('play').focus();
+      show(!network&&!next.report?'source':null);render();
       window.scrollTo(0,0);
-    } catch (e) {
-      if (id===generation) {
+    }catch(e){
+      if(id===generation){
         show(Object.hasOwn(messages,e.message)?e.message:'read');
         $('notice').scrollIntoView({block:'nearest'});
       }
+    }finally{
+      if(!committed){texture?.image.close();if(picture)URL.revokeObjectURL(picture.url);}
+      if(id===generation)$('job').hidden=true;
     }
   }
 
   function remove(type) {
-    generation++;
+    generation++;$('job').hidden=true;
     show(null);audio.pause();
     if (type==='report') {
-      active.events=active.scan.events;active.model=false;active.report=null;
+      analyzeMode(active,null);active.report=null;
+    } else if(type==='videoName'){
+      setVideo(null);URL.revokeObjectURL(active.picture.url);active.picture=null;active.videoName=null;
     } else if (type==='motionName') {
       active.track=active.motionName=active.csv=null;
     } else {
@@ -165,7 +253,8 @@
     const m=active, panel=$('filelist');
     panel.replaceChildren(tag('span', (m.clip.rate/1000)+' kHz · '+t('Stereo','双声道')));
     for (const [key,label] of [
-      ['report',m.model?'Audio 2.0':t('Stereo report','声道报告')],
+      ['videoName',t('Video','录像')],
+      ['report',m.offline?'Soundprint 1':m.model?'Audio 2.0':t('Stereo report','声道报告')],
       ['motionName',t('Listener · 64 Hz','听者 · 64 Hz')],
       ['mapName',m.texture?.original?t('Dust II','沙二底图'):t('Custom map · Check alignment','自选底图 · 请核对对齐')]
     ]) {
@@ -177,14 +266,24 @@
       panel.append(b);
     }
     $('export').hidden=!m.hash;
-    $('engine').textContent=m.model?t('Audio 2.0 · Dust II estimates','Audio 2.0 · 沙二声源估计'):t('Stereo · Channel levels','双声道 · 声道响度');
-    $('spatial').hidden=!(m.model||m.track||m.texture);
-    document.querySelector('.columns').classList.toggle('with-map',!$('spatial').hidden);
+    $('saveModel').hidden=!(m.hash&&m.offline);
+    $('compass').hidden=!m.model;
+    $('captionSwitch').hidden=!m.picture||!m.model;
+    $('theater').classList.toggle('has-video',!!m.picture);
+    $('theater').classList.toggle('has-estimates',!!m.model);
+    $('engine').textContent=m.offline?t('Soundprint 1 · Offline estimates','Soundprint 1 · 离线识别'):m.model?t('Audio 2.0 · Dust II estimates','Audio 2.0 · 沙二声源估计'):t('Stereo · Channel levels','双声道 · 声道响度');
+    $('spatial').hidden=!((m.model&&!m.offline)||m.track||m.texture);
+    const docked=m.model&&!m.picture&&$('spatial').hidden;
+    if(docked) document.querySelector('.history').before($('compass'));
+    else $('theater').append($('compass'));
+    document.querySelector('.columns').classList.toggle('with-map',!$('spatial').hidden||docked);
+    document.body.classList.toggle('with-video',!!m.picture);
     $('loadMap').hidden=!!m.texture;
     $('mapTitle').textContent=m.texture?t('Dust II','沙二'):t('Dust II · Grid','沙二 · 坐标网格');
     $('zoom').setAttribute('aria-pressed',String(zoom));
     $('zoom').textContent=zoom?'1×':'2×';
-    $('legend').textContent=m.model?t('Numbers match the map. Bearings are positive to the right. Range is in game units. A sound does not identify a team or a player’s current location.',
+    $('legend').textContent=m.offline?t('Angles are relative to the listener at each sound. Your own sounds are included. Decoys can sound like gunfire. Range uses game units. Sounds can go undetected.',
+      '角度相对每次发声时听者的朝向。包含本人的声音。诱饵弹可能听起来像枪声。距离使用游戏单位，声音也可能漏检。'):m.model?t('Numbers match the map. Bearings are positive to the right. Range is in game units. A sound does not identify a team or a player’s current location.',
       '编号与地图对应。角度正值向右，负值向左。距离使用游戏单位。提示无法确认阵营或发声者的当前位置。'):
       t('The level difference compares right with left. It includes the listener’s own sounds and cannot determine distance, weapon or front versus back.',
         '响度差为右声道减左声道，包含听者本人的声音。仅凭响度差无法判断距离、武器或前后。');
@@ -192,6 +291,7 @@
   function details(e) {
     const items=[t(e.place_en,e.place),t(e.height_en,e.height),t(e.caution_en,e.caution)];
     if (Number.isFinite(e.relative_deg)) items.push((e.relative_deg>0?'+':'')+Math.round(e.relative_deg)+'°');
+    if (Number.isFinite(e.range_max))items.push(e.range_min+'–'+e.range_max+' u');
     if (Number.isFinite(e.distance_u)) items.push(Math.round(e.distance_u)+' u');
     if (Number.isFinite(e.balance_db)) items.push((e.balance_db>0?'+':'')+e.balance_db.toFixed(1)+' dB');
     return items.filter(Boolean).join(' · ') || t('Location unknown','位置未知');
@@ -221,30 +321,59 @@
   // Collapse only repeated fire with similar bearings and ranges, without inventing player identities.
   function displayCues(indexes) {
     const rows=[];
+    let number=0;
     for (const id of indexes) {
       const e=active.events[id];
       if (!chosen(e)) continue;
       const near=rows.find(({e:a})=>a.kind==='fire' && e.kind==='fire' && a.title_en===e.title_en &&
-        a.place===e.place && [a.relative_deg,e.relative_deg,a.distance_u,e.distance_u].every(Number.isFinite) &&
+        a.place===e.place && [a.relative_deg,e.relative_deg].every(Number.isFinite) &&
         Math.abs(((a.relative_deg-e.relative_deg+540)%360)-180)<19 &&
-        Math.abs(a.distance_u-e.distance_u)<Math.max(96,a.distance_u*.2));
+        ((active.offline && (a.range_max==null||e.range_max==null||
+          Math.max(a.range_min,e.range_min)<Math.min(a.range_max,e.range_max))) ||
+          (Number.isFinite(a.distance_u)&&Number.isFinite(e.distance_u)&&
+          Math.abs(a.distance_u-e.distance_u)<Math.max(96,a.distance_u*.2))));
       if (near) near.ids.push(id);
-      else rows.push({e,id:rows.length+1,ids:[id]});
+      else rows.push({e,id:(e.point||Number.isFinite(e.relative_deg)||Number.isFinite(e.az))?++number:null,ids:[id]});
     }
     return rows;
   }
 
+  function bearingName(angle) {
+    if(!Number.isFinite(angle))return '';
+    const sectors=[['Front','前方'],['Front right','右前'],['Right','右侧'],['Back right','右后'],
+      ['Back','后方'],['Back left','左后'],['Left','左侧'],['Front left','左前']];
+    return t(...sectors[(Math.round(angle/45)+8)%8]);
+  }
+  function captions(rows) {
+    const panel=$('captions');
+    panel.replaceChildren();
+    if (!active.picture||!active.model||!$('captionEnable').checked) return;
+    const shown=new Set();
+    // One subtitle per sound family, leaving individual observations in the history.
+    for (const {e,id} of rows) {
+      if (shown.has(e.kind)) continue;
+      const side=bearingName(e.relative_deg);
+      const line=tag('span',null,e.group);
+      line.append(chip(e,side?id:'·'),tag('strong',strTitle(e)));
+      if(side) line.append(tag('span',side));
+      panel.append(line);
+      shown.add(e.kind);
+      if(shown.size===3)break;
+    }
+  }
   function renderCues(rows) {
+    captions(rows);
     const node=$('cues');
     node.replaceChildren();
     if (!rows.length) node.append(tag('p',t('No cue at this moment.','此刻没有提示。'),'small'));
     for (const {e,id,ids} of rows) {
       const article=tag('article',null,e.group), h=tag('div',null,'cue-title');
-      if (active.model) h.append(chip(e,e.point?id:'·'));
+      if (active.model) h.append(chip(e,e.point||Number.isFinite(e.relative_deg)?id:'·'));
       h.append(tag('b', strTitle(e)+(ids.length>1?t(' · Repeated',' · 连续'):'')));
       article.append(h,tag('p',details(e)));
       const lines=[t('Sound ','发声 ')+fmt(e.observed),t('Shown ','提示 ')+fmt(e.available)];
       if (Number.isFinite(e.radius)) lines.push('± '+Math.round(e.radius)+' u');
+      if(active.offline&&Number.isFinite(e.score))lines.push(t('Score ','分值 ')+e.score.toFixed(2));
       article.append(tag('small',lines.join('  /  ')));
       node.append(article);
     }
@@ -354,8 +483,15 @@
       const rows=displayCues(ids);
       active.display=rows;
       renderCues(rows);
+      if(active.model){
+        const bearings=ReviewMap.compass($('direction'),rows);
+        $('directionCount').textContent=t(bearings.length+(bearings.length===1?' bearing':' bearings'),bearings.length+' 个方向');
+        const top=bearings[0]||rows[0];
+        $('readout').textContent=top?strTitle(top.e)+'  ·  '+details(top.e):t('Waiting for a sound','等待声音提示');
+      }
       renderList(time,ids);
     }
+    if(active.picture)ReviewRecording.sync(audio,video,time,force);
     const mapId=key+'@'+Math.floor(time*32);
     if (!$('spatial').hidden && (mapId!==mapFrame || force)) {
       mapFrame=mapId;
@@ -400,15 +536,17 @@
   }
   function render() {
     if (issue) show(issue);
+    if (!$('job').hidden)progress(statusFraction);
     if (!active) return;
     fileInfo(); filters(); playbackLabel();renderMatches();rebuild();
   }
-  function exportReport() {
+  function exportReport(recognized=false) {
     if (!active || !active.hash) return;
-    const report=A.stereoReport(active.clip,active.scan.events,active.hash);
+    const report=recognized?A.recognitionReport(active.clip,active.events,active.hash):
+      A.stereoReport(active.clip,active.scan.events,active.hash);
     const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));
     const a=document.createElement('a');
-    a.download=active.name.replace(/\.wav$/i,'')+'.stereo.json';
+    a.download=active.name.replace(/\.(wav|mp3|flac|m4a|ogg|opus|mp4|webm)$/i,'')+(recognized?'.soundprint.json':'.stereo.json');
     a.href=url; a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
@@ -463,15 +601,17 @@
     } finally {if(id===searchId) $('find').disabled=false;}
   }
 
-  function picker(accept) {
+  function picker(accept,attach=false) {
+    adding=attach;
     files.accept=accept;
     files.click();
   }
-  for (const id of ['open','another']) $(id).onclick=()=>picker('.wav,.json,.csv,.png');
-  $('load').onclick=()=>picker('.json,.csv,.png');
+  for (const id of ['open','another']) $(id).onclick=()=>picker(fileTypes);
+  $('load').onclick=()=>picker('.json,.csv,.png,.mp4,.webm,.csiq',true);
   $('loadMap').onclick=()=>picker('.png');
-  files.onchange=()=>{const list=Array.from(files.files);files.value='';load(list);};
+  files.onchange=()=>{const list=Array.from(files.files);files.value='';load(list,adding);};
   $('leave').onclick=$('closeRound').onclick=close;
+  $('captionEnable').onchange=()=>captions(active?.display||[]);
   $('quiet').onchange=()=>audio.muted=$('quiet').checked;
   $('speed').onchange=()=>audio.playbackRate=Number($('speed').value);
   $('previousCue').onclick=()=>stepCue(-1);
@@ -481,16 +621,20 @@
   slider.oninput=()=>{audio.currentTime=Number(slider.value)/1000;update();};
   $('play').onclick=()=>audio.paused?audio.play().catch(()=>show('play')):audio.pause();
   $('zoom').onclick=()=>{zoom=!zoom;fileInfo();update(true);};
-  $('export').onclick=exportReport;
+  $('export').onclick=()=>exportReport(false);
+  $('saveModel').onclick=()=>exportReport(true);
+  video.onloadedmetadata=()=>{if(active)ReviewRecording.sync(audio,video,currentTime(),true);};
+  video.onseeked=()=>{if(active?.picture)ReviewRecording.sync(audio,video,currentTime(),false);};
+  video.onerror=()=>{if(active?.picture && video.hasAttribute('src'))show('video');};
   $('older').onclick=()=>{page=Math.max(0,page-1);update(true);};
   $('newer').onclick=()=>{page++;update(true);};
   $('allTimes').onchange=()=>{page=0;rebuild();};
   $('find').onclick=match;
-  audio.onplay=()=>{playbackLabel();if (raf===null) raf=requestAnimationFrame(run);};
+  audio.onplay=()=>{playbackLabel();if(active?.picture)ReviewRecording.sync(audio,video,currentTime(),true);if (raf===null) raf=requestAnimationFrame(run);};
   audio.onpause=audio.onended=()=>{
-    cancelAnimationFrame(raf);raf=null;playbackLabel();update();
+    cancelAnimationFrame(raf);raf=null;video.pause();playbackLabel();update(true);
   };
-  audio.onseeked=()=>update();
+  audio.onseeked=()=>update(true);
   audio.onloadedmetadata=()=>{audio.playbackRate=Number($('speed').value);update(true);};
   addEventListener('resize',()=>{if(active){drawBase();update(true);}});
   addEventListener('csiq-language',render);

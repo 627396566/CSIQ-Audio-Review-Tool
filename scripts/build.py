@@ -6,12 +6,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import argparse
+import base64
 import os
 import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from validate_repo import ROOT, SOURCE, WEB, DOCS, SETUP, ARCHIVE, validate, require
+from validate_repo import (ROOT, SOURCE, WEB, DOCS, SETUP, ARCHIVE, WEIGHTS, WEIGHTS_SHA,
+                           MODEL_TAG, validate, require)
 
 APP = "CSIQ Audio Review Tool.exe"
 SOURCES = "CSIQ-Audio-Review-Tool-Source.zip"
@@ -72,27 +74,40 @@ internal static class VersionData {{
                tmp/"VersionData.cs", folder/"Setup.cs")
 
 
-def build(dest):
+def portable_files(source, weights):
+    require(len(weights) == 814100 and weights[:8] == b"CSIQFIL1" and sha(weights) == WEIGHTS_SHA,
+            "Expected the verified Soundprint 1 release weights")
+    result = {n: source["web/"+n] for n in WEB}
+    require(result["index.html"].count(MODEL_TAG) == 1, "Missing data slot")
+    embedded = MODEL_TAG.replace(b"</script>", base64.b64encode(weights) + b"</script>")
+    result["index.html"] = result["index.html"].replace(MODEL_TAG, embedded)
+    result["zh.html"] = result["index.html"]
+    return result
+
+
+def build(dest, model):
     validate()
     require(os.name == "nt", "Use Windows x64")
     require(not dest.is_relative_to(ROOT), "Choose a new folder outside the source")
     require(not dest.exists() or (dest.is_dir() and not any(dest.iterdir())), "Use a new, empty output folder")
     dest.parent.mkdir(parents=True, exist_ok=True)
     src = {n: (ROOT/n).read_bytes() for n in SOURCE}
-    player = {n:src["web/"+n] for n in WEB}
-    player["zh.html"] = player["index.html"]
+    require(model.is_file() and model.stat().st_size == 814100, "Invalid model size")
+    weights = model.read_bytes()
+    player = portable_files(src, weights)
     portable = {**player, "LICENSE":src["LICENSE"]}
     with TemporaryDirectory(prefix="csiq-review-tool-",dir=dest.parent) as name:
         tmp = Path(name)
         target = tmp / "review"
         target.mkdir()
+        (target/WEIGHTS).write_bytes(weights)
         archive(target/ARCHIVE, portable)
         archive(target/SOURCES, src)
         for n, data in portable.items():
             (target/"Web").mkdir(exist_ok=True)
             (target/"Web"/n).write_bytes(data)
         windows(tmp,target,{**{"web/"+n:b for n,b in player.items()},**{n:src[n] for n in DOCS}})
-        sums = "".join(sha((target/n).read_bytes())+"  "+n+"\n" for n in [SETUP,ARCHIVE,SOURCES])
+        sums = "".join(sha((target/n).read_bytes())+"  "+n+"\n" for n in [SETUP,ARCHIVE,SOURCES,WEIGHTS])
         (target/"SHA256SUMS.txt").write_bytes(sums.encode("ascii"))
         dest.mkdir(exist_ok=True)
         for item in target.iterdir():
@@ -103,4 +118,6 @@ def build(dest):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("output", type=Path, help="A new folder outside the repository")
-    build(cli.parse_args().output.resolve())
+    cli.add_argument("--model", type=Path, required=True, help=WEIGHTS+" from GitHub Releases")
+    args = cli.parse_args()
+    build(args.output.resolve(), args.model.resolve())

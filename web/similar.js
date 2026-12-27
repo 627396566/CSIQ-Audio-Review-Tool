@@ -14,17 +14,16 @@ const SoundSearch = (() => {
     }
   }
 
-  function extractor(rate) {
+  function spectrum(rate) {
     const width = rate / 50;
     const a = new Float64Array(N), b = new Float64Array(N);
     const window = Float64Array.from({length:N},(_,i)=>i>=width?0:(0.5-0.5*Math.cos(2*Math.PI*i/(width-1)))/32768);
-    const bins = edges.map(f=>Math.ceil(f*N/rate));
-    return (samples, block, buffer) => {
+    return (samples, start) => {
       // Pack L and R into the real and imaginary parts. Both mirrored bins contribute to power.
-      const start = 2 * width * block;
+      start *= 2;
       for (let i=0;i<N;i++) {
-        a[reverse[i]] = i<width ? samples[start+2*i] * window[i] : 0;
-        b[reverse[i]] = i<width ? samples[start+2*i+1] * window[i] : 0;
+        a[reverse[i]] = i<width && start+2*i>=0 ? samples[start+2*i] * window[i] : 0;
+        b[reverse[i]] = i<width && start+2*i>=0 ? samples[start+2*i+1] * window[i] : 0;
       }
       for (let span=2;span<=N;span*=2) {
         const half=span/2;
@@ -36,6 +35,15 @@ const SoundSearch = (() => {
           }
         }
       }
+      return {a,b};
+    };
+  }
+
+  function extractor(rate) {
+    const bins = edges.map(f=>Math.ceil(f*N/rate));
+    const fft = spectrum(rate);
+    return (samples,block,buffer)=>{
+      const {a,b} = fft(samples,block*(rate/50));
       for (let band=0;band<bands;band++) {
         let sum=0;
         for (let k=bins[band];k<bins[band+1];k++) {
@@ -83,6 +91,6 @@ const SoundSearch = (() => {
     }
     return {start:block/50,end:(block+frames)/50,matches};
   }
-  return Object.freeze({prepare,search});
+  return Object.freeze({prepare,search,spectrum});
 })();
 if (typeof module !== 'undefined') module.exports = SoundSearch;

@@ -273,8 +273,8 @@ internal class Setup : Form {
         Text=brand.Text=T(VersionData.Name,"CSIQ Audio 复盘工具");
         change.Text=T("中文","English");
         title.Text=installed?T("Ready to open","已安装，可以打开"):T("Install CSIQ Audio Review Tool","安装 CSIQ Audio 复盘工具");
-        note.Text=T("Review Counter-Strike demo recordings in your default browser. Open a stereo WAV to compare sounds. Add a matching report to see sound types and estimated locations.",
-                    "在默认浏览器中复盘 Counter-Strike Demo 录音。打开双声道 WAV 即可比较声音。添加配套报告后，可以查看声音类型与估计位置。");
+        note.Text=T("Open a stereo recording or video in your default browser. The included model estimates sound types and directions on your device. No server or account needed.",
+                    "在默认浏览器中打开双声道录音或录像。内置模型在本机识别声音类型，估算声源方向，无需联网或登录。");
         where.Text=T("Only for this Windows account","仅安装到当前 Windows 用户目录")+"    ·    "+(VersionData.Bytes/1024.0).ToString("0")+" KiB\n"+Package.Folder;
         onDesk.Visible=launch.Visible=!installed;
         onDesk.Text=T("Add desktop shortcut","创建桌面快捷方式");

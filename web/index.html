@@ -13,7 +13,10 @@
   <script defer src="home.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="similar.js"></script>
+  <script defer src="recognize.js"></script>
+  <script defer src="recording.js"></script>
   <script defer src="map.js"></script>
+  <script id="model-data" type="application/octet-stream"></script>
   <script defer src="player.js"></script>
 </head>
 <body>
@@ -33,17 +36,22 @@
   </div>
 </header>
 <main class="page" id="top">
-  <input type="file" id="files" accept=".wav,.csv,.json,.png" multiple hidden>
+  <input type="file" id="files" accept=".wav,.mp4,.webm,.csv,.json,.png,.csiq,.flac,.mp3,.m4a,.ogg,.opus" multiple hidden>
   <div id="notice" role="status" hidden></div>
+  <div class="job" id="job" hidden><progress id="progress" max="1"></progress>
+    <span id="jobText" role="status"></span><button class="quiet compact" id="cancelJob" data-copy="cancel">Cancel</button>
+  </div>
   <section class="hero" id="start" aria-labelledby="headline">
     <div class="copy">
       <div class="eyebrow"><i></i><span data-copy="kicker">Counter-Strike demo review</span></div>
       <h1 id="headline"><span data-copy="title1">See the game</span><br><em data-copy="title2">through sound.</em></h1>
-      <p data-copy="intro">Review a round from one player’s perspective. Open a stereo recording and add a matching report to see footsteps, gunfire and grenade interactions on the timeline.</p>
+      <p data-copy="intro">Open a stereo recording or gameplay video. Find gunfire, footsteps and grenade sounds on the timeline and see which direction they came from. All analysis runs on your device.</p>
       <div class="actions">
-        <button class="solid" id="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 11h18"/></svg><span data-copy="open">Open stereo WAV</span></button>
+        <button class="solid" id="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 11h18"/></svg><span data-copy="open">Open recording</span></button>
         <a class="weak" id="second" href="#guide"><span data-copy="helpLink">How it works</span><span aria-hidden="true">↗</span></a>
       </div>
+      <p class="formats" data-copy="formats">Stereo WAV · FLAC · MP3 · MP4 · WebM</p>
+      <p class="minor" id="sourceTip" hidden data-copy="sourceTip">Source checkout. Select the matching .csiq model with your recording or use the packaged player.</p>
       <p class="minor"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><span data-copy="privacy">Your files stay on this device. No internet connection needed.</span></p>
     </div>
     <div class="art" aria-hidden="true">
@@ -73,13 +81,25 @@
         <h2 id="name"></h2>
       </div>
       <div class="actions file-actions">
-        <button id="another" class="quiet" data-copy="change">Change WAV</button>
-        <button id="load" class="solid" data-copy="report">Add report or map</button>
+        <button id="another" class="quiet" data-copy="change">Change recording</button>
+        <button id="load" class="solid" data-copy="report">Add companion files</button>
         <button class="leave" id="closeRound" data-copy="close">Close round</button>
       </div>
     </div>
     <div class="filelist" id="filelist" aria-label="Loaded files"></div>
-    <p class="small" data-copy="fileHelp">Add a matching JSON report, a 64 Hz listener CSV or your own Dust II overview PNG. You can select all four files together.</p>
+    <p class="small" data-copy="fileHelp">Optional files include a synchronized video, listener CSV, Dust II PNG or matching sound report.</p>
+    <div id="theater">
+      <section class="footage" id="footage" hidden>
+        <video id="video" muted playsinline preload="metadata" disablepictureinpicture></video>
+        <div class="film-label"><i></i><span data-copy="pov">Recorded perspective</span></div>
+        <div id="captions" aria-hidden="true"></div>
+      </section>
+      <section class="compass" id="compass" hidden>
+        <div class="row"><h3 data-copy="bearing">Sound direction</h3><span id="directionCount"></span></div>
+        <canvas id="direction" width="640" height="512" role="img" aria-label="Sound direction"></canvas>
+        <p id="readout" aria-live="off"></p>
+      </section>
+    </div>
     <div class="deck">
       <audio id="audio" preload="metadata" muted></audio>
       <div class="row"><span id="engine"></span><span class="clock" id="clock">00:00.00</span></div>
@@ -99,6 +119,7 @@
           <select id="speed" aria-label="Speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
         </div>
         <span id="stepMessage" role="status"></span>
+        <label class="check" id="captionSwitch" hidden><input type="checkbox" id="captionEnable" checked> <span data-copy="captions">Sound captions</span></label>
         <label class="check"><input type="checkbox" id="quiet" checked> <span data-copy="mute">Muted</span></label>
       </div>
     </div>
@@ -109,7 +130,8 @@
         <div id="cues"></div>
         <div class="rule"></div>
         <p class="small" id="legend"></p>
-        <button class="quiet compact" id="export" data-copy="save">Save stereo report</button>
+        <div class="actions exports"><button class="solid compact" id="saveModel" data-copy="saveModel">Save sound report</button>
+        <button class="quiet compact" id="export" data-copy="save">Save stereo report</button></div>
       </section>
       <section class="spatial" id="spatial" hidden>
         <div class="row">
@@ -121,7 +143,7 @@
         </div>
         <canvas id="radar" width="1024" height="1024" role="img" aria-label="Dust II sound estimates"></canvas>
         <div class="map-meta" id="mapMeta"></div>
-        <p class="small" data-copy="mapHelp">Each mark is an estimate at the time of the sound. A sector shows direction only. A line connects the estimate to the listening position.</p>
+        <p class="small" data-copy="mapHelp">Marks show estimates at the sound time. Fading sectors indicate direction only. Bounded sectors also show estimated range.</p>
       </section>
       <section class="history">
         <div class="row"><h3 data-copy="log">Cue history</h3><span id="total"></span></div>
@@ -159,9 +181,9 @@
   <section id="guide" class="split">
     <div><div class="eyebrow"><i></i><span data-copy="guide">User guide</span></div><h2 data-copy="how">Review a round.</h2></div>
     <div>
-      <details open><summary data-copy="q1">Can I open a .dem file directly?</summary><p data-copy="a1">Start with one player’s stereo WAV recorded from a demo. Choose 16-bit PCM at 44.1 or 48 kHz, up to 128 MiB. The player reads the recording and optional companion files. It cannot open a raw .dem file.</p></details>
-      <details><summary data-copy="q2">How do I see footsteps, shots and grenades?</summary><p data-copy="a2">WAV alone shows sound onsets and the difference between channels. Add a matching CSIQ Audio 2.0 JSON report to review its sound classifications, estimated directions and locations. The player checks the audio fingerprint. This edition does not include model weights.</p></details>
-      <details><summary data-copy="q3">How does the Dust II map work?</summary><p data-copy="a3">The grid plots estimates from the report. You can add a compatible 1024 × 1024 Dust II overview PNG and the listener’s synchronized 64 Hz motion CSV. The map image is optional. A cue cannot tell you a player’s team or where they moved afterward.</p></details>
+      <details open><summary data-copy="q1">Can I open a .dem file directly?</summary><p data-copy="a1">Record one perspective first. Open a stereo WAV (16-bit PCM, 44.1 or 48 kHz, up to 128 MiB) or a stereo FLAC, MP3, M4A, Ogg, Opus, MP4 or WebM that your browser can decode (up to 180 MiB and five minutes). Raw .dem files cannot be opened here.</p></details>
+      <details><summary data-copy="q2">How do I see footsteps, shots and grenades?</summary><p data-copy="a2">Both downloads include Soundprint 1. Open a recording, then choose Next cue to pause at a detection. The fan shows estimated direction relative to the listener at the time of the sound. Distance appears only when supported. For a synchronized picture, select a video on its own or alongside the original WAV.</p></details>
+      <details><summary data-copy="q3">How does the Dust II map work?</summary><p data-copy="a3">Add a synchronized 64 Hz listener CSV to place directions on the grid. A north-up 1024 × 1024 overview PNG is optional. Without the listener’s position and heading, a recording gives relative bearings only. A sound cannot tell you a player’s team or current location.</p></details>
       <details><summary data-copy="q4">How can I review a round without sound?</summary><p data-copy="a4">Playback starts muted. Follow the two waveforms, step through cues with Previous cue and Next cue, or select a timestamp in the list. Open the full index to revisit another moment. All analysis runs locally on files you choose. Please use recordings you have permission to review.</p></details>
     </div>
   </section>

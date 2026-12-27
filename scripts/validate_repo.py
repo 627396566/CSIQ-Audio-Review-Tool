@@ -10,9 +10,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SETUP = "Install-CSIQ-Audio-Review-Tool.exe"
 ARCHIVE = "CSIQ-Audio-Review-Tool-Web.zip"
 RELEASE = "https://github.com/627396566/CSIQ-Audio-Review-Tool/releases/latest"
-RELEASE_LINKS = {RELEASE, f"{RELEASE}/download/{SETUP}", f"{RELEASE}/download/{ARCHIVE}"}
-WEB = ("index.html", "brand.svg", "styles.css", "home.js", "audio.js", "similar.js", "map.js", "player.js")
-DOCS = ("LICENSE", "README.md", "README.zh-CN.md", "docs/FORMAT.md", "docs/BUILD.md")
+WEIGHTS = "Soundprint-1.csiq"
+WEIGHTS_SHA = "f52ee563a21b7b5fa7453e04b553fbfdd7c3b4feef80bc7428a47ccfc8c22752"
+MODEL_TAG = b'<script id="model-data" type="application/octet-stream"></script>'
+RELEASE_LINKS = {RELEASE} | {f"{RELEASE}/download/{name}" for name in (SETUP, ARCHIVE, WEIGHTS)}
+DEMO = RELEASE.removesuffix("latest") + "download/v1.1.0/Dust-II-Review-"
+WEB = ("index.html", "brand.svg", "styles.css", "home.js", "audio.js", "similar.js", "map.js", "recognize.js", "recording.js", "player.js")
+DOCS = ("LICENSE", "README.md", "README.zh-CN.md", "docs/FORMAT.md", "docs/BUILD.md", "docs/MODEL.md")
 SOURCE = (*DOCS, ".gitignore", ".gitattributes",
           "installer/Launcher.cs", "installer/Setup.cs", "installer/Icon.cs", "installer/asInvoker.manifest",
           "scripts/validate_repo.py", "scripts/build.py", "tests/audio.test.cjs", "tests/check_package.py",
@@ -79,6 +83,8 @@ def validate():
             and "[year]" not in notice and "[fullname]" not in notice, "Check the MIT license notice")
     html = (root / "web/index.html").read_text(encoding="utf-8")
     home = (root / "web/home.js").read_text(encoding="utf-8")
+    require(html.encode().count(MODEL_TAG) == 1, "The source must not contain embedded weights")
+    require(WEIGHTS_SHA in (root / "web/recognize.js").read_text(encoding="utf-8"), "Inconsistent model version")
     page = Page()
     page.feed(html)
     require("connect-src 'none'" in page.policy and "object-src 'none'" in page.policy, "Check file-only policy")
@@ -95,8 +101,10 @@ def validate():
         require("](LICENSE)" in text and "MIT" in text, "Missing license link in " + name)
         require(all(p in text and p in story for p in phrases), "Check author story in " + name)
         targets = set(re.findall(r"\]\(([^)]+)\)", text))
-        require(RELEASE_LINKS <= targets, "Missing or incorrect release link in " + name)
-        for target in targets - RELEASE_LINKS:
+        language = "EN" if name == "README.md" else "ZH"
+        expected = RELEASE_LINKS | {DEMO + language + ext for ext in (".mp4", ".gif")}
+        require(expected <= targets, "Missing or incorrect release link in " + name)
+        for target in targets - expected:
             require(target.split("?")[0] in SOURCE, "Broken link " + target)
     print(f"OK | {len(SOURCE)} source files | {len(WEB)} web files | {len(set(page.keys))} localized text keys")
 
